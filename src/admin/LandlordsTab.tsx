@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "./client";
+import { saveRecordsOwner } from "./AdminResourceTable";
 import {
   SET_STATUS_CHOICES, adminError, canOverride, endDateToIso, limitLabel, overrideProblem, statusWord,
   type PlanOverview, type Subscriber, type Summary,
@@ -7,7 +8,18 @@ import {
 
 const PAGE = 50;
 
-export default function LandlordsTab() {
+/** How a landlord's row opens their records. The shell (Package 1) passes
+    onOpenSection (see sections.ts); the record screen then picks up which
+    landlord from the session handoff. onOpenRecords is the direct form, for
+    a shell that can carry the landlord through; otherwise a window event is
+    fired that the shell can listen for ("ol-admin:open-records", detail
+    { kind, ownerId, name }). */
+export interface LandlordsTabProps {
+  onOpenRecords?: (kind: "properties" | "tenants", ownerId: string, name: string) => void;
+  onOpenSection?: (id: "properties" | "tenants") => void;
+}
+
+export default function LandlordsTab({ onOpenRecords, onOpenSection }: LandlordsTabProps = {}) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [plans, setPlans] = useState<PlanOverview[]>([]);
   const [rows, setRows] = useState<Subscriber[] | null>(null);
@@ -60,6 +72,14 @@ export default function LandlordsTab() {
   const total = rows && rows.length > 0 ? rows[0]!.out_total : 0;
   const planName = (code: string) => plans.find((p) => p.out_code === code)?.out_name ?? code;
 
+  function openRecords(kind: "properties" | "tenants", row: Subscriber) {
+    const name = row.out_full_name || "landlord";
+    saveRecordsOwner(kind, row.out_owner_id, name);
+    if (onOpenRecords) return onOpenRecords(kind, row.out_owner_id, name);
+    if (onOpenSection) return onOpenSection(kind);
+    window.dispatchEvent(new CustomEvent("ol-admin:open-records", { detail: { kind, ownerId: row.out_owner_id, name } }));
+  }
+
   return (
     <>
       {summary && (
@@ -102,11 +122,11 @@ export default function LandlordsTab() {
       <div className="tablewrap">
         <table>
           <thead>
-            <tr><th>Landlord</th><th>WhatsApp</th><th>Plan</th><th>Status</th><th>Period ends</th><th>Units</th><th>Agents</th><th>Joined</th><th>Contact</th><th>Plan</th></tr>
+            <tr><th>Landlord</th><th>WhatsApp</th><th>Plan</th><th>Status</th><th>Period ends</th><th>Units</th><th>Agents</th><th>Joined</th><th>Contact</th><th>Plan</th><th>Records</th></tr>
           </thead>
           <tbody>
-            {rows === null && <tr><td colSpan={10}>Loading…</td></tr>}
-            {rows !== null && rows.length === 0 && <tr><td colSpan={10}>No landlords found.</td></tr>}
+            {rows === null && <tr><td colSpan={11}>Loading…</td></tr>}
+            {rows !== null && rows.length === 0 && <tr><td colSpan={11}>No landlords found.</td></tr>}
             {(rows ?? []).map((r) => {
               const p = plans.find((x) => x.out_code === r.out_plan_code);
               const overUnits = p && p.out_max_units !== null && r.out_units > p.out_max_units;
@@ -135,6 +155,12 @@ export default function LandlordsTab() {
                     ) : (
                       <span className="adm-note">Paying through Paystack</span>
                     )}
+                  </td>
+                  <td>
+                    <div className="acts">
+                      <button className="bt mini" type="button" onClick={() => openRecords("properties", r)}>Properties</button>
+                      <button className="bt mini" type="button" onClick={() => openRecords("tenants", r)}>Tenants</button>
+                    </div>
                   </td>
                 </tr>
               );

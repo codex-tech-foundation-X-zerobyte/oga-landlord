@@ -82,7 +82,7 @@ export function App() {
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Landing />} />
-          <Route path="/admin" element={<AdminApp />} />
+          <Route path="/admin/*" element={<AdminApp />} />
           <Route path="/*" element={<AppRoutes />} />
         </Routes>
       </Suspense>

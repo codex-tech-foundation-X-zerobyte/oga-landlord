@@ -99,7 +99,7 @@ Run it again after every change to the database, the host or the sign-in setting
 3. Open `SITE/admin`, sign in, and enrol an authenticator app when asked. The admin pages only work with the two-step code, and sign you out after 15 minutes without activity.
 4. If you ever lose the phone: in the SQL editor, `delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'you@yourdomain.ng');`, then enrol again.
 
-**Check:** you can see the Landlords, Plans, Agreements, Activity and Waitlist tabs, and the Landlords tab shows yourself.
+**Check:** you can see the admin console — Overview, Landlords, Plans, Agreements, Activity and Waitlist sections (and the rest of the sidebar) — and the Landlords section shows yourself. Admins are managed from Admin → Admins once you are in (grant by email, remove); the last admin cannot be removed.
 
 ## 6. Agreement wording
 
@@ -148,8 +148,8 @@ Use three addresses you control (for example `you+landlord@...`, `you+agent@...`
 | Landlord | Make an agreement for the published test state | A PDF with the right names and rent |
 | Landlord | Download a receipt PDF and an agreement PDF | The Oga Landlord crest is in the receipt's brown header and in every agreement page's top corner |
 | Agent | Open a reminder on an overdue charge (after the landlord saved their own reminder wording under Money) | The agent sees the landlord's wording, not the standard one |
-| Admin | Open the Landlords tab, find the rehearsal landlord, **Change plan**: move them to a plan with fewer agents than they have, with a written reason | "Saved", the number of agents paused is shown, and the landlord's agents list shows the extra agents paused |
-| Admin | Open the Landlords tab, then Activity | The rehearsal landlord is listed; your plan, photo space, landlord plan changes and template changes are in the log |
+| Admin | Open the Landlords section, find the rehearsal landlord, **Change plan**: move them to a plan with fewer agents than they have, with a written reason | "Saved", the number of agents paused is shown, and the landlord's agents list shows the extra agents paused |
+| Admin | Open the Landlords section, then Activity | The rehearsal landlord is listed; your plan, photo space, landlord plan changes and template changes are in the log |
 
 **Check:** every row behaves as described. Anything that does not is a bug to fix before real users. Then run `smoke-live` once more.
 

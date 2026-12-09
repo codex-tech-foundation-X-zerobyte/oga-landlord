@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import ActivityTab from "./ActivityTab";
-import AgreementsTab from "./AgreementsTab";
-import LandlordsTab from "./LandlordsTab";
-import PlansTab from "./PlansTab";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Icon } from "../components/Icons";
+import { LogoMark } from "../components/Logo";
+import { AdminCommandPalette } from "./AdminCommandPalette";
 import { supabase } from "./client";
+import { ADMIN_GROUPS, ADMIN_SECTIONS, OL_ADMIN_SIDEBAR_KEY, OL_ADMIN_START_KEY, OL_ADMIN_THEME_KEY, sectionById, sectionBySlug, type AdminSectionId } from "./sections";
 
 type Role = "landlord" | "agent" | "tenant";
 interface Row {
@@ -194,35 +194,259 @@ function Mfa({ mode, onDone, onCancel }: { mode: "enroll" | "verify"; onDone: ()
   );
 }
 
-type Tab = "landlords" | "plans" | "agreements" | "activity" | "waitlist";
-const TABS: { key: Tab; label: string }[] = [
-  { key: "landlords", label: "Landlords" }, { key: "plans", label: "Plans" }, { key: "agreements", label: "Agreements" },
-  { key: "activity", label: "Activity" }, { key: "waitlist", label: "Waitlist" },
-];
+// ---------- New admin shell (Package 1) ----------
+// Sidebar shell modelled on the Zerøbyte admin console: grouped sections,
+// deep-linked addresses, ⌘K palette, theme toggle, badges, mobile tab bar.
+// The sign-in / two-step / idle sign-out flow above is untouched.
+
+/** The saved choice, otherwise the device setting. Oga defaults to the device, not forced dark. */
+function initialDark(): boolean {
+  try {
+    const saved = window.localStorage.getItem(OL_ADMIN_THEME_KEY);
+    if (saved) return saved === "dark";
+    return Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+  } catch {
+    return false;
+  }
+}
+
+function sectionIdFromPath(): AdminSectionId | null {
+  const slug = window.location.pathname.split("/").filter(Boolean).slice(-1)[0] ?? "";
+  return sectionBySlug(slug)?.id ?? null;
+}
+
+const QUICK_SECTIONS: AdminSectionId[] = ["overview", "analytics", "landlords", "revenue"];
 
 function AdminShell({ onSignOut }: { onSignOut: () => void }) {
-  const [tab, setTab] = useState<Tab>("landlords");
+  const [section, setSection] = useState<AdminSectionId>(() => {
+    const fromPath = sectionIdFromPath();
+    if (fromPath) return fromPath;
+    const saved = window.localStorage.getItem(OL_ADMIN_START_KEY);
+    return ADMIN_SECTIONS.find((item) => item.id === saved)?.id ?? "overview";
+  });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem(OL_ADMIN_SIDEBAR_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  const [dark, setDark] = useState(initialDark);
+  const [pastDue, setPastDue] = useState(0);
+  const [openMaintenance, setOpenMaintenance] = useState(0);
+
+  const changeTheme = () => {
+    const next = !dark;
+    setDark(next);
+    try {
+      window.localStorage.setItem(OL_ADMIN_THEME_KEY, next ? "dark" : "light");
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  // Badges for the sidebar: past-due landlords and open maintenance requests.
+  // Quietly stays at zero until migration 0020 (Package 3) adds admin_overview().
+  useEffect(() => {
+    supabase.rpc("admin_overview").then(({ data }) => {
+      const row = (Array.isArray(data) ? data[0] : data ?? {}) as Record<string, unknown>;
+      if (typeof row.out_past_due === "number") setPastDue(row.out_past_due);
+      if (typeof row.out_open_maintenance === "number") setOpenMaintenance(row.out_open_maintenance);
+    });
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => setSection(sectionIdFromPath() ?? "overview");
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const toggleSidebar = () => {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    try {
+      window.localStorage.setItem(OL_ADMIN_SIDEBAR_KEY, String(next));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  const selectSection = (next: AdminSectionId) => {
+    if (next !== section) window.history.pushState({}, "", `/admin/${sectionById(next).slug}`);
+    try {
+      window.localStorage.setItem(OL_ADMIN_START_KEY, next);
+    } catch {
+      /* storage unavailable */
+    }
+    setSection(next);
+    setMobileNavOpen(false);
+  };
+
+  const badgeFor = (id: AdminSectionId) => (id === "revenue" ? pastDue : id === "maintenance" ? openMaintenance : 0);
+  const def = sectionById(section);
+  const SectionComponent = def.component;
+
   return (
-    <>
-      <div className="bar2">
-        <h1>Admin</h1>
-        <button className="bt" onClick={onSignOut}>Sign out</button>
-      </div>
-      <div className="adm-tabs" role="tablist" aria-label="Admin sections">
-        {TABS.map((t) => (
-          <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? "adm-tab on" : "adm-tab"} onClick={() => setTab(t.key)}>{t.label}</button>
-        ))}
-      </div>
-      {tab === "landlords" && <LandlordsTab />}
-      {tab === "plans" && <PlansTab />}
-      {tab === "agreements" && <AgreementsTab />}
-      {tab === "activity" && <ActivityTab />}
-      {tab === "waitlist" && <WaitlistTab />}
-    </>
+    <div className={`adm-shell${dark ? " ol-dark" : ""}${sidebarCollapsed ? " ol-collapsed" : ""}${mobileNavOpen ? " ol-mobile-nav-open" : ""}`}>
+      <button type="button" className="ol-backdrop" aria-label="Close admin navigation" onClick={() => setMobileNavOpen(false)} />
+      <aside className="ol-side" aria-label="Admin navigation">
+        <div className="ol-brand">
+          <span className="ol-logo">
+            <LogoMark size={34} />
+          </span>
+          <span className="ol-brand-text">
+            <strong>Oga Landlord</strong>
+            <small>Admin console</small>
+          </span>
+          <button type="button" className="ol-collapse" onClick={toggleSidebar} aria-label={sidebarCollapsed ? "Expand admin sidebar" : "Collapse admin sidebar"}>
+            {sidebarCollapsed ? <Icon name="next" size={16} /> : <Icon name="prev" size={16} />}
+          </button>
+        </div>
+        <nav className="ol-nav" aria-label="Admin sections">
+          {ADMIN_GROUPS.map((group) => {
+            const closed = closedGroups.includes(group.label);
+            return (
+              <div className={`ol-group${closed ? " closed" : ""}`} key={group.label}>
+                <button
+                  type="button"
+                  className="ol-group-label"
+                  aria-expanded={!closed}
+                  onClick={() =>
+                    setClosedGroups((current) =>
+                      current.includes(group.label) ? current.filter((label) => label !== group.label) : [...current, group.label],
+                    )
+                  }
+                >
+                  <span>{group.label}</span>
+                  <Icon name="next" size={13} />
+                </button>
+                {!closed &&
+                  group.items.map((item) => {
+                    const badge = badgeFor(item.id);
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`ol-item${section === item.id ? " active" : ""}`}
+                        onClick={() => selectSection(item.id)}
+                        title={sidebarCollapsed ? item.label : undefined}
+                        aria-label={item.label}
+                        aria-current={section === item.id ? "page" : undefined}
+                      >
+                        <Icon name={item.icon} size={18} />
+                        <span className="ol-name">{item.label}</span>
+                        {badge > 0 && <b className="ol-badge">{badge > 9 ? "9+" : badge}</b>}
+                      </button>
+                    );
+                  })}
+              </div>
+            );
+          })}
+        </nav>
+        <div className="ol-foot">
+          <a className="ol-foot-btn" href="/">
+            <Icon name="arrow" size={15} />
+            <span>Return to app</span>
+          </a>
+          <button type="button" className="ol-foot-btn" onClick={onSignOut}>
+            <Icon name="logout" size={15} />
+            <span>Sign out</span>
+          </button>
+          <p className="ol-note">Signed in as an admin. You sign out automatically after 15 minutes without activity.</p>
+        </div>
+      </aside>
+      <main className="ol-main">
+        <header className="ol-top">
+          <span className="ol-top-logo">
+            <LogoMark size={30} />
+          </span>
+          <h2 className="ol-top-title">{def.label}</h2>
+          <button type="button" className="ol-search" onClick={() => setPaletteOpen(true)} aria-label="Jump to a section or search">
+            <Icon name="search" size={16} />
+            <span>Jump to a section or search…</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <div className="ol-top-right">
+            <button
+              type="button"
+              className="ol-icon-btn"
+              onClick={changeTheme}
+              aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+              title={dark ? "Light mode" : "Dark mode"}
+            >
+              {dark ? "☀" : "☾"}
+            </button>
+          </div>
+        </header>
+        <div className="ol-page" key={section}>
+          <div className="ol-page-head">
+            <div className="ol-title-row">
+              <span className="ol-crumbs">Admin console › {def.label}</span>
+              <h1>{def.title}</h1>
+              <p className="ol-sub">{def.subtitle}</p>
+            </div>
+            <div className="ol-header-actions" id="ol-header-actions" />
+          </div>
+          <Suspense
+            fallback={
+              <section className="ol-card wide" aria-busy="true">
+                <div className="ol-aempty">Loading…</div>
+              </section>
+            }
+          >
+            <SectionComponent onOpenSection={selectSection} />
+          </Suspense>
+        </div>
+      </main>
+      <nav className="ol-tabbar" aria-label="Quick navigation">
+        {QUICK_SECTIONS.map((id) => {
+          const item = sectionById(id);
+          const badge = badgeFor(id);
+          return (
+            <button key={id} type="button" className={`ol-tab${section === id && !mobileNavOpen ? " active" : ""}`} onClick={() => selectSection(id)}>
+              <span className="ol-tab-icon">
+                <Icon name={item.icon} size={21} />
+                {badge > 0 && <b>{badge > 9 ? "9+" : badge}</b>}
+              </span>
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+        <button type="button" className={`ol-tab${mobileNavOpen ? " active" : ""}`} onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-label="Open admin navigation">
+          <span className="ol-tab-icon">
+            <Icon name="grid" size={21} />
+          </span>
+          <span>More</span>
+        </button>
+      </nav>
+      <AdminCommandPalette
+        open={paletteOpen}
+        sections={ADMIN_SECTIONS}
+        onClose={() => setPaletteOpen(false)}
+        onPick={(id) => {
+          setPaletteOpen(false);
+          selectSection(id);
+        }}
+      />
+    </div>
   );
 }
 
-function WaitlistTab() {
+export function WaitlistTab() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");

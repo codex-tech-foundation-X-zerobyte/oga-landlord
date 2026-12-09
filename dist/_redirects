@@ -1,0 +1,2 @@
+# Netlify and Cloudflare Pages: every address serves the app, so /app, /login and /admin work when opened directly or refreshed.
+/*    /index.html   200

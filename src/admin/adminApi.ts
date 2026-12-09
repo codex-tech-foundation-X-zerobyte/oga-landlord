@@ -25,6 +25,56 @@ export interface TemplateSummary {
   out_notes: number; out_unknown: string[]; out_missing: string[]; out_chars: number; out_updated_at: string;
 }
 
+export interface AdminOverview {
+  out_landlords: number; out_agents: number; out_tenants: number; out_properties: number; out_units: number;
+  out_active_leases: number; out_trialing: number; out_active: number; out_past_due: number; out_cancelled: number;
+  out_paying: number; out_open_maintenance: number; out_signups_7d: number; out_signups_30d: number;
+  out_rent_collected_30d_kobo: number; out_checkouts_30d_kobo: number;
+}
+
+export interface DayPoint { date: string; count?: number; kobo?: number }
+
+export interface Analytics {
+  signups: { series: { date: string; count: number }[] };
+  payments: { series: { date: string; kobo: number }[] };
+  checkouts: { series: { date: string; kobo: number }[] };
+  plans: { plan: string; landlords: number }[];
+  top_landlords: { name: string; rent_kobo: number }[];
+}
+
+export interface RevenueOverview {
+  platform: {
+    total_kobo: number; today_kobo: number; week_kobo: number; month_kobo: number;
+    by_plan: { plan: string; kobo: number }[];
+    daily: { date: string; kobo: number }[];
+    recent: { reference: string; email: string; plan: string; kobo: number; created_at: string }[];
+  };
+  rent_recorded: { total_kobo: number; daily: { date: string; kobo: number }[] };
+}
+
+export interface HealthCenter {
+  subscriptions: { trialing: number; active: number; past_due: number; trials_ending_48h: number; cancelled_30d: number };
+  billing: { pending_stuck_1h: number; successful_24h: number; failed_24h: number; webhook_errors_24h: number };
+  integrity: { leases_without_charges: number; charges_unpaid_past_due: number; voided_payments_30d: number };
+  capacity: {
+    landlords: number; properties: number; units: number; tenants: number; leases: number; media_files: number;
+    property_media_bytes: number; landlords_over_media: number; media_vs_plan: string;
+  };
+  customers: { landlords_without_properties: number; landlords_no_payments_30d: number; silent_30d: number };
+  security: { admins: number; admins_without_mfa: number };
+}
+
+export interface RecordRow { out_total: number; out_row: Record<string, unknown> }
+
+export interface AdminRow { out_user_id: string; out_email: string | null; out_created_at: string }
+
+export type FeedbackStatus = "open" | "in_progress" | "resolved" | "closed";
+
+export interface FeedbackRow {
+  out_id: string; out_name: string | null; out_email: string | null; out_category: string | null; out_severity: string;
+  out_message: string | null; out_status: FeedbackStatus; out_response: string | null; out_created_at: string;
+}
+
 export interface TemplateRow {
   state: string; version: number; title: string; body: string;
   lawyer_reviewed_at: string | null; reviewed_by: string | null; withdrawn_at: string | null; withdrawn_reason: string | null;
@@ -57,6 +107,11 @@ const KNOWN: Record<string, string> = {
   period_end_invalid: "That end date isn’t sensible. Leave it empty, or pick a date within the next five years.",
   paystack_subscription_live:
     "This landlord still has a live Paystack subscription, so their card would keep being charged. Ask them to cancel under Plan and billing → Manage billing (or cancel it in Paystack), then change the plan here.",
+  resource_unknown: "That record list doesn’t exist.",
+  admin_unknown: "There is no account with that email address.",
+  admin_exists: "That person is already an admin.",
+  admin_last_admin: "The last admin can’t be removed. Grant someone else first.",
+  feedback_unknown: "That feedback message doesn’t exist any more.",
 };
 
 /** Turns a database error into a plain message. Never shows raw technical text. */
@@ -96,6 +151,7 @@ export function templateNextStep(t: TemplateSummary): string {
 const ACTION_WORDS: Record<string, string> = {
   plan_updated: "Plan changed", plan_price_set: "Price changed", plan_media_set: "Photo space changed", subscription_set: "Landlord's plan changed", template_saved: "Draft saved", template_version_started: "New version started",
   template_published: "Template published", template_withdrawn: "Template withdrawn",
+  admin_granted: "Admin added", admin_removed: "Admin removed", feedback_updated: "Feedback answered",
 };
 export const actionWord = (a: string) => ACTION_WORDS[a] ?? a;
 
@@ -125,6 +181,9 @@ export function describeAction(action: string, detail: Record<string, unknown>):
   if (action === "template_withdrawn") return typeof detail.reason === "string" ? detail.reason : "";
   if (action === "template_version_started") return typeof detail.copied_from === "number" ? `Copied from version ${detail.copied_from}` : "";
   if (action === "template_saved") return typeof detail.chars === "number" ? `${detail.chars.toLocaleString("en-NG")} characters` : "";
+  if (action === "admin_granted") return "Admin added";
+  if (action === "admin_removed") return "Admin removed";
+  if (action === "feedback_updated") return typeof detail.status === "string" ? `Status: ${detail.status}` : "";
   return "";
 }
 

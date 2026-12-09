@@ -1,0 +1,10 @@
+# Netlify and Cloudflare Pages. Other hosts: set the same headers in their settings (see GO-LIVE.md).
+# The Content-Security-Policy is in index.html (a meta tag, added at build time); a meta tag cannot stop the site being framed
+# by another site, so that is done here.
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
