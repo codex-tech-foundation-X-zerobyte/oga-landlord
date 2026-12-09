@@ -127,8 +127,14 @@ const pdfInput = { title: "Tenancy Agreement", text: filled.text, place: "Flat 3
 
 ok("a long agreement becomes a valid multi-page PDF", () => {
   const bytes = a.buildAgreementPdf(pdfInput);
-  assert.ok(bytes.every((b) => b < 128), "the file must be plain ASCII");
   const s = Buffer.from(bytes).toString("latin1");
+  // everything except the crest's picture bytes (and the marker line that announces binary data) must be plain ASCII
+  const imgAt = s.indexOf("stream\n", s.indexOf("6 0 obj")) + 7;
+  const imgLen = Number(/\/Length (\d+)/.exec(s.slice(s.indexOf("6 0 obj"), imgAt))[1]);
+  const rest = s.slice(0, imgAt) + s.slice(imgAt + imgLen);
+  assert.ok([...rest.split("\n").filter((_, i) => i !== 1).join("\n")].every((ch) => ch.charCodeAt(0) < 128), "apart from the crest the file must be plain ASCII");
+  assert.equal((s.match(/\/Subtype \/Image/g) ?? []).length, 1, "the crest is stored once, however many pages use it");
+  assert.equal((s.match(/\/Im1 Do/g) ?? []).length, (s.match(/\/Type \/Page /g) ?? []).length, "every page draws the crest");
   const pages = (s.match(/\/Type \/Page /g) ?? []).length;
   assert.ok(pages >= 3, `expected several pages, got ${pages}`);
   assert.match(s, new RegExp(`/Count ${pages}`));

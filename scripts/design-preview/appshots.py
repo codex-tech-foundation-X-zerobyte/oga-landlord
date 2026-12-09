@@ -177,7 +177,7 @@ if __name__ == "__main__":
         with sync_playwright() as pw:
             b = pw.chromium.launch()
             for w in widths:
-                ctx = b.new_context(viewport={"width": w, "height": 860 if w > 600 else 844}, device_scale_factor=1)
+                ctx = b.new_context(viewport={"width": w, "height": 860 if w > 600 else 844}, device_scale_factor=1, color_scheme=os.environ.get("SCHEME", "light"))
                 if not os.environ.get("NOAUTH"): ctx.add_init_script("localStorage.setItem('ol-app-auth', %s);" % json.dumps(json.dumps(SESSION)))
                 ctx.route("https://mock.supabase.co/**", handle)
                 for path in paths:

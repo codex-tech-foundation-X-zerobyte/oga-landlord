@@ -12,6 +12,9 @@ const dir = mkdtempSync(path.join(tmpdir(), "oga-pdf-"));
 const out = path.join(dir, "pdf.mjs");
 await build({ input: "src/app/lib/pdf.ts", platform: "node", logLevel: "silent", output: { file: out, format: "esm" } });
 const m = await import(pathToFileURL(out).href);
+const logoOut = path.join(dir, "logo.mjs");
+await build({ input: "src/app/lib/logoData.ts", platform: "node", logLevel: "silent", output: { file: logoOut, format: "esm" } });
+const logo = await import(pathToFileURL(logoOut).href);
 const has = (cmd) => { try { execFileSync("which", [cmd], { stdio: "ignore" }); return true; } catch { return false; } };
 
 let n = 0;
@@ -34,10 +37,13 @@ ok("text width and wrapping", () => {
   assert.ok(cut.length > 1 && cut.every((l) => m.textWidth(l, 12) <= 100.5));
   assert.deepEqual(m.wrap("", 12, 100), [""]);
 });
-ok("file structure: header, trailer, xref offsets point at the objects", () => {
-  const bytes = m.buildReceiptPdf(base);
-  assert.ok(bytes.every((b) => b < 128), "the file must be plain ASCII");
+ok("file structure: header, trailer, xref offsets point at the objects (a page without the crest is plain ASCII)", () => {
+  const page = new m.Page();
+  page.text(50, 700, "Hello", { size: 12 });
+  const bytes = m.buildPdf(page, "Plain");
+  assert.ok(bytes.every((b) => b < 128), "without the crest the whole file is plain ASCII");
   const s = Buffer.from(bytes).toString("latin1");
+  assert.ok(!s.includes("/Image"), "no picture is embedded when nothing draws it");
   assert.ok(s.startsWith("%PDF-1.4\n") && s.trimEnd().endsWith("%%EOF"));
   const start = Number(/startxref\n(\d+)\n/.exec(s)[1]);
   assert.equal(s.slice(start, start + 4), "xref");
@@ -48,9 +54,37 @@ ok("file structure: header, trailer, xref offsets point at the objects", () => {
   const body = s.slice(s.indexOf("stream\n") + 7, s.indexOf("\nendstream"));
   assert.equal(body.length, len);
 });
+ok("the crest is embedded byte for byte, once, and every offset still points at its object", () => {
+  const bytes = m.buildReceiptPdf(base);
+  const s = Buffer.from(bytes).toString("latin1");
+  assert.equal((s.match(/\/Subtype \/Image/g) ?? []).length, 1, "one picture");
+  const start = Number(/startxref\n(\d+)\n/.exec(s)[1]);
+  assert.equal(s.slice(start, start + 4), "xref");
+  const rows = s.slice(start).split("\n").filter((l) => /^\d{10} 00000 n/.test(l));
+  assert.equal(rows.length, 8, "5 fixed objects, the crest, the page and its content");
+  rows.forEach((r, i) => assert.equal(s.slice(Number(r.slice(0, 10))).startsWith(`${i + 1} 0 obj`), true));
+  // the picture stream is exactly the JPEG in logoData.ts
+  const jpeg = Buffer.from(logo.LOGO_JPEG_BASE64, "base64");
+  assert.equal(jpeg[0], 0xff); assert.equal(jpeg[1], 0xd8); assert.equal(jpeg[jpeg.length - 2], 0xff); assert.equal(jpeg[jpeg.length - 1], 0xd9);
+  const img = s.slice(s.indexOf("6 0 obj"));
+  const len = Number(/\/Length (\d+)/.exec(img.slice(0, 300))[1]);
+  assert.equal(len, jpeg.length);
+  const from = img.indexOf("stream\n") + 7;
+  assert.ok(Buffer.from(img.slice(from, from + len), "latin1").equals(jpeg), "the embedded bytes equal the JPEG");
+  // the JPEG says it is LOGO_PX square and 3 colour channels (baseline, so every reader opens it)
+  let i = 2, dims = null;
+  while (i < jpeg.length) {
+    const marker = jpeg[i + 1]; const size = jpeg.readUInt16BE(i + 2);
+    if (marker === 0xc0 || marker === 0xc2) { dims = { h: jpeg.readUInt16BE(i + 5), w: jpeg.readUInt16BE(i + 7), c: jpeg[i + 9], progressive: marker === 0xc2 }; break; }
+    i += 2 + size;
+  }
+  assert.deepEqual(dims, { h: logo.LOGO_PX, w: logo.LOGO_PX, c: 3, progressive: false });
+  assert.ok(jpeg.length < 30000, "the crest stays small (" + jpeg.length + " bytes)");
+});
 ok("unusual input does not break the file", () => {
   const bytes = m.buildReceiptPdf({ ...base, tenantName: "Ọlá (Jr.) \\ Obi \u6c49", note: "x ".repeat(300), reference: "TRF(123)", remaining: "₦0" });
-  assert.ok(bytes.every((b) => b < 128));
+  assert.ok(Buffer.from(bytes).toString("latin1").startsWith("%PDF-1.4"));
+  assert.ok(!Buffer.from(bytes).toString("latin1").includes("\u6c49"), "no raw non-Latin text reached the file");
 });
 if (has("qpdf") && has("pdftotext")) {
   ok("qpdf accepts it and pdftotext reads the words back", () => {
@@ -58,6 +92,8 @@ if (has("qpdf") && has("pdftotext")) {
     writeFileSync(f, m.buildReceiptPdf({ ...base, reference: "TRF123", note: "Paid at the office", remaining: "₦400,000" }));
     execFileSync("qpdf", ["--check", f], { stdio: "pipe" });
     const text = execFileSync("pdftotext", ["-layout", f, "-"]).toString();
+    const listing = execFileSync("pdfimages", ["-list", f]).toString();
+    assert.ok(/\b176\s+176\b/.test(listing) && /jpeg/i.test(listing), "pdfimages sees the 176 x 176 crest as a JPEG: " + listing);
     for (const bit of ["RECEIPT", "R-000007", "600,000", "Mrs. Ada Okafor", "Flat 1, Okeke Court", "Bank transfer", "TRF123", "Paid at the office", "400,000"])
       assert.ok(text.includes(bit), `expected “${bit}” in the PDF text`);
   });

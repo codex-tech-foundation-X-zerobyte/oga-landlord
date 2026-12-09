@@ -122,4 +122,64 @@ ok("a preview with sample details leaves nothing unfilled", () => {
   for (const k of a.KNOWN_NAMES) assert.ok(api.SAMPLE_VALUES[k], "no sample for " + k);
 });
 
+// ---- changing a landlord's plan by hand (migration 0016) ----
+const sql16 = readFileSync("supabase/migrations/0016_admin_set_subscription.sql", "utf8");
+ok("every error the override function can raise has a plain-language message", () => {
+  const raised = new Set([...sql16.matchAll(/raise exception '([a-z_]+)'/g)].map((m) => m[1]));
+  raised.delete("not_allowed");
+  assert.ok(raised.size >= 6);
+  for (const code of raised) {
+    const text = api.adminError({ message: code });
+    assert.notEqual(text, "Something went wrong. Please try again.", "no plain message for " + code);
+    assert.ok(!text.includes(code), "message shows the raw code " + code);
+  }
+});
+ok("the override form refuses a missing, short or long reason and a badly formed date", () => {
+  assert.ok(api.overrideProblem("", ""));
+  assert.ok(api.overrideProblem("   abc  ", ""));
+  assert.ok(api.overrideProblem("x".repeat(301), ""));
+  assert.ok(api.overrideProblem("Beta ended", "31/03/2027"));
+  assert.equal(api.overrideProblem("Beta ended", ""), null);
+  assert.equal(api.overrideProblem("Beta ended", "2027-03-31"), null);
+});
+ok("an empty end date means no end date; a date means the end of that day", () => {
+  assert.equal(api.endDateToIso(""), null);
+  const iso = api.endDateToIso("2027-03-31");
+  assert.ok(iso && new Date(iso).getFullYear() === 2027);
+  assert.equal(api.endDateToIso("2027-13-45"), null);
+});
+ok("a landlord paying through Paystack cannot be changed by hand, unless cancelled", () => {
+  assert.equal(api.canOverride({ out_paystack_linked: true, out_status: "active" }), false);
+  assert.equal(api.canOverride({ out_paystack_linked: true, out_status: "past_due" }), false);
+  assert.equal(api.canOverride({ out_paystack_linked: true, out_status: "cancelled" }), true);
+  assert.equal(api.canOverride({ out_paystack_linked: false, out_status: "trialing" }), true);
+});
+ok("the status choices are exactly the ones the database accepts", () => {
+  const dbStatuses = [...sql16.matchAll(/p_status not in \(([^)]*)\)/g)][0][1].match(/'([a-z_]+)'/g).map((x) => x.replaceAll("'", "")).sort();
+  assert.deepEqual(api.SET_STATUS_CHOICES.map((c) => c.value).sort(), dbStatuses);
+});
+ok("the activity log describes a plan change in words", () => {
+  assert.equal(api.actionWord("subscription_set"), "Landlord's plan changed");
+  const t = api.describeAction("subscription_set", {
+    reason: "Beta ended", agents_paused: 2,
+    before: { plan: "beta", status: "trialing", period_end: null }, after: { plan: "starter", status: "active", period_end: "2027-03-31T22:59:59Z" },
+  });
+  assert.ok(t.includes("plan: beta → starter") && t.includes("status: Free beta → Active") && t.includes("2 agents paused") && t.includes("reason: Beta ended"), t);
+  assert.ok(api.describeAction("subscription_set", { before: {}, after: {}, reason: "x y z w v" }).includes("reason"));
+});
+
+// ---- photo space per plan (migration 0018) ----
+ok("the photo space field accepts whole megabytes from 50 to 20000 and nothing else", () => {
+  assert.equal(api.parseMediaMb("250"), 250); assert.equal(api.parseMediaMb(" 50 "), 50); assert.equal(api.parseMediaMb("20000"), 20000);
+  for (const bad of ["", "49", "20001", "1.5", "-100", "abc", "1e3", "250MB", "000000"]) assert.equal(api.parseMediaMb(bad), undefined, bad);
+});
+ok("the app's photo space range is the database's", () => {
+  const sql18 = readFileSync("supabase/migrations/0018_media_by_plan.sql", "utf8");
+  assert.ok(sql18.includes("media_mb between 50 and 20000") && sql18.includes("p_mb < 50 or p_mb > 20000"));
+  assert.ok(sql18.includes("raise exception 'media_limit_invalid'"));
+  assert.ok(!api.adminError({ message: "media_limit_invalid" }).includes("media_limit_invalid"));
+  assert.equal(api.actionWord("plan_media_set"), "Photo space changed");
+  assert.equal(api.describeAction("plan_media_set", { before_mb: 100, after_mb: 500 }), "100 MB → 500 MB");
+});
+
 console.log(`\n${n} checks passed`);

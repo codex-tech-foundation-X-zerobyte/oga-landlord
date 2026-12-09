@@ -129,6 +129,7 @@ def handle(route, request):
         if row["storage_path"] not in STORE: return err(route, "media_upload_missing")
         row.update(status="ready", size_bytes=len(STORE[row["storage_path"]][0])); return js(route, "ready")
     if p == "/rest/v1/rpc/cleanup_my_media": return js(route, 0)
+    if p == "/rest/v1/rpc/my_media_limit": return js(route, 100 * 1024 * 1024)  # a landlord on a plan with 100 MB, not the beta's 250
     # ---- tables
     if p == "/rest/v1/property_media":
         ids = qfilter(q, "id")
@@ -217,7 +218,7 @@ def run(pw, width):
         check("2 photos, 1 video" in txt, w + "landlord: the building section shows its count")
         check(pg.get_by_role("button", name=re.compile("Add photos or videos")).count() >= 1, w + "landlord: sees the add button")
         check("Not finished" in txt, w + "landlord: sees his own unfinished upload, marked as such")
-        check(re.search(r"\d+ of 60 files", txt) is not None and "250 MB" in txt, w + "landlord: sees how much space is used")
+        check(re.search(r"\d+ of 60 files", txt) is not None and "100 MB" in txt and "250 MB" not in txt, w + "landlord: sees how much of their own plan's space is used")
         check("Most Compatible" in txt, w + "landlord: is told how to record videos that play on every phone")
         shot("before")
         section = pg.locator(".msec.open").first

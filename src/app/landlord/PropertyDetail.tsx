@@ -7,8 +7,8 @@ import { STATES } from "../lib/states";
 import { useAccess } from "../Access";
 import { supabase } from "../supabase";
 import { MediaSection } from "../media/Section";
-import { loadMedia, loadOwnerBytes, sweepOrphans, tidyMedia } from "../lib/mediaApi";
-import type { MediaRow } from "../lib/media";
+import { loadMedia, loadOwnerBytes, loadOwnerLimit, sweepOrphans, tidyMedia } from "../lib/mediaApi";
+import { LIMITS, type MediaRow } from "../lib/media";
 
 interface PropertyRow {
   id: string; name: string; address: string; state: string;
@@ -34,6 +34,7 @@ export function PropertyDetail() {
   const [editingUnit, setEditingUnit] = useState<string | null>(null);
   const [media, setMedia] = useState<MediaRow[]>([]);
   const [ownerBytes, setOwnerBytes] = useState(0);
+  const [ownerLimit, setOwnerLimit] = useState<number>(LIMITS.ownerBytes);
 
   const load = useCallback(async () => {
     const [p, u] = await Promise.all([
@@ -50,7 +51,10 @@ export function PropertyDetail() {
   const loadPictures = useCallback(async () => {
     try {
       setMedia(await loadMedia(id));
-      if (!isAgent) setOwnerBytes(await loadOwnerBytes());
+      if (!isAgent) {
+        setOwnerBytes(await loadOwnerBytes());
+        setOwnerLimit(await loadOwnerLimit());
+      }
     } catch { /* the property page still works; the pictures section just stays empty */ }
   }, [id, isAgent]);
 
@@ -175,7 +179,7 @@ export function PropertyDetail() {
       )}
 
       <MediaSection title="Photos and videos of the building" place={property.name} propertyId={property.id} unitId={null}
-        rows={media} canManage={!isAgent} ownerBytes={ownerBytes} onChanged={loadPictures} />
+        rows={media} canManage={!isAgent} ownerBytes={ownerBytes} ownerLimit={ownerLimit} onChanged={loadPictures} />
 
       <h2>Units</h2>
       {units?.length === 0 && <div className="card empty"><p className="muted">No units yet. Add the first flat or room below.</p></div>}
@@ -203,7 +207,7 @@ export function PropertyDetail() {
                   </div>
                 )}
                 <MediaSection collapsible title="Photos and videos" place={`${property.name}, ${u.label}`} propertyId={property.id} unitId={u.id}
-                  rows={media} canManage={!isAgent} ownerBytes={ownerBytes} onChanged={loadPictures} />
+                  rows={media} canManage={!isAgent} ownerBytes={ownerBytes} ownerLimit={ownerLimit} onChanged={loadPictures} />
               </>
             )}
           </li>

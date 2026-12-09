@@ -7,8 +7,8 @@ import { MediaViewer, Thumb, useThumbUrls } from "./Gallery";
 interface Job { name: string; state: "waiting" | "working" | "done" | "failed"; stage?: string; message?: string }
 
 /** The landlord's view: add files, caption them, put one first, remove them. */
-export function MediaManager({ propertyId, unitId, rows, ownerBytes, place, onChanged }: {
-  propertyId: string; unitId: string | null; rows: MediaRow[]; ownerBytes: number; place: string; onChanged: () => Promise<void>;
+export function MediaManager({ propertyId, unitId, rows, ownerBytes, ownerLimit, place, onChanged }: {
+  propertyId: string; unitId: string | null; rows: MediaRow[]; ownerBytes: number; ownerLimit: number; place: string; onChanged: () => Promise<void>;
 }) {
   const scope = inScope(rows, unitId, true);
   const ready = scope.filter((r) => r.status === "ready");
@@ -32,7 +32,7 @@ export function MediaManager({ propertyId, unitId, rows, ownerBytes, place, onCh
       const f = list[i]!;
       const kind = classifyFile(f);
       if (!kind.ok) { patch(i, { state: "failed", message: kind.reason }); continue; }
-      const room = roomFor({ propertyFiles: files_, propertyVideos: videos, ownerBytes: bytes }, kind.kind, { files: 1, videos: kind.kind === "video" ? 1 : 0, bytes: Math.min(f.size, LIMITS.photoBytes) });
+      const room = roomFor({ propertyFiles: files_, propertyVideos: videos, ownerBytes: bytes, ownerLimit }, kind.kind, { files: 1, videos: kind.kind === "video" ? 1 : 0, bytes: Math.min(f.size, LIMITS.photoBytes) });
       if (!room.ok) { patch(i, { state: "failed", message: room.reason }); continue; }
       patch(i, { state: "working", stage: "Preparing" });
       try {
@@ -54,14 +54,14 @@ export function MediaManager({ propertyId, unitId, rows, ownerBytes, place, onCh
   }
 
   const failed = jobs.filter((j) => j.state === "failed");
-  const usedPct = Math.min(100, Math.round((ownerBytes / LIMITS.ownerBytes) * 100));
+  const usedPct = Math.min(100, Math.round((ownerBytes / ownerLimit) * 100));
 
   return (
     <div className="mman">
       <div className="mbar">
         <button className="bt dark mini" type="button" disabled={busy} onClick={() => input.current?.click()}><Icon name="camera" size={16} /> {busy ? "Adding…" : "Add photos or videos"}</button>
         <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => void pick(e.target.files)} aria-label={`Add photos or videos for ${place}`} />
-        <span className="muted mhint">{rows.length} of {LIMITS.perProperty} files in this property · {formatBytes(ownerBytes)} of {formatBytes(LIMITS.ownerBytes)} used ({usedPct}%)</span>
+        <span className="muted mhint">{rows.length} of {LIMITS.perProperty} files in this property · {formatBytes(ownerBytes)} of {formatBytes(ownerLimit)} used ({usedPct}%)</span>
       </div>
       <p className="muted mhint">Photos are shrunk on your phone before they upload. Videos: up to {LIMITS.videoMaxSeconds} seconds and {formatBytes(LIMITS.videoBytes)}. For videos that play on every phone, record in “Most Compatible” (H.264) mode.</p>
 

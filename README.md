@@ -11,7 +11,7 @@ React + TypeScript + Vite front end, Supabase database and auth.
 
 ## Set up Supabase
 1. `supabase link --project-ref YOUR-PROJECT-REF`
-2. `supabase db push` (applies every migration, 0001 to 0015 (plus `supabase/seed/agreement_draft.sql`, run by hand))
+2. `supabase db push` (applies every migration, 0001 to 0018 (plus `supabase/seed/agreement_draft.sql`, run by hand))
 3. **Authentication > URL Configuration:** set the Site URL to your live address and add `https://your-domain.com/login`, `https://your-domain.com/reset` and the `http://localhost:5173` versions of both as redirect URLs.
 4. **Authentication > Providers > Email:** keep "Confirm email" on.
 5. **Authentication > Emails > SMTP Settings: set up your own email service** (Resend, Brevo, Mailgun, Zoho and similar). Supabase's built-in sender is for testing only. It is limited to a few emails an hour and, on many projects, only delivers to your own team's addresses, which is the usual reason a new user "never gets the confirmation email". Verify your sending domain (SPF and DKIM) so messages do not land in spam.
@@ -174,3 +174,31 @@ Billing needs three small server functions (`supabase/functions/`) because the P
 6. Test with a Paystack test card, then check `select * from app.billing_events order by received_at desc;`. Every real event should show an outcome such as `activated` or `cancelled`; `rejected_...` or `unmatched` means an event did not look as expected and needs investigating before going live.
 
 A plan is granted only for a payment that matches a checkout the app created for that landlord (right reference, plan, amount and currency), never because a message says so. Changing plan while subscribed is not supported yet: cancel under **Manage billing**, then subscribe again. The free beta does not expire by itself.
+
+## Changing a landlord's plan by hand (migration `0016`)
+**Admin → Landlords → Change plan** moves one landlord to another plan or status (for example when the free beta ends, or to give a month free).
+It needs a written reason (5 to 300 letters), an optional end date, and is logged in Activity. It does not charge or email anyone. Agents above the
+new plan's limit are paused at once. A landlord whose subscription is still linked to a live Paystack subscription is refused
+(`paystack_subscription_live`): they cancel under Manage billing first, or you cancel in Paystack; once the status is cancelled the change is allowed.
+Proved by `supabase/tests/17_admin_set_subscription.sql` (every rule broken on purpose once, each break caught).
+
+## Agents and reminder wording (migration `0017`)
+`landlord_settings` stays landlord-only. `get_reminder_template(owner)` returns only the reminder wording, to the landlord and to an active agent of
+that landlord (the same people who may send a reminder). Test: `18_reminder_wording.sql`.
+
+## Photo and video space by plan (migration `0018`)
+Each plan has `plans.media_mb` (50 to 20000, 250 to begin with), set in Admin → Plans (`admin_set_plan_media`, which also reports how many landlords are
+already above the new space; nothing is ever deleted). `create_media` and `confirm_media` check the landlord's plan; the app shows the plan's space.
+Test: `19_media_by_plan.sql`; `scripts/check-media.mjs` keeps the app and the database in step.
+
+## Logo in PDFs
+The receipt header and every agreement page carry the crest, embedded once as a small JPEG (`src/app/lib/logoData.ts`, about 12 KB) by the PDF writer
+(`lib/pdf.ts`, `Page.logo`). A PDF that draws no logo contains no picture. To change the crest, replace `brand/oga-crest-original.png` and regenerate:
+```python
+from PIL import Image; import io, base64
+im = Image.open("brand/oga-crest-original.png").convert("RGB"); w, h = im.size; c = int(w * 0.05)
+im = im.crop((c, c, w - c, h - c)).resize((176, 176), Image.LANCZOS)
+b = io.BytesIO(); im.save(b, "JPEG", quality=82, optimize=True, progressive=False, subsampling=0)
+print(base64.b64encode(b.getvalue()).decode())   # paste into LOGO_JPEG_BASE64; keep LOGO_PX = 176
+```
+It must stay a baseline (not progressive) 3-channel JPEG: `scripts/check-pdf.mjs` verifies this.

@@ -29,7 +29,7 @@ begin
   perform test.is((select count(*) from pg_policies where schemaname = 'public' and tablename <> 'states' and 'anon' = any(roles)), 0::bigint, 'no table rule except the list of states names a stranger');
   -- the signed-in role may not run the admin and internal helpers meant for the database itself
   perform test.is((select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-                    where s.nspname = 'app' and p.proname in ('require_admin', 'log_admin', 'media_to_orphans', 'template_problems', 'template_known_names', 'template_required_names')
+                    where s.nspname = 'app' and p.proname in ('require_admin', 'log_admin', 'media_to_orphans', 'template_problems', 'template_known_names', 'template_required_names', 'owner_media_bytes')
                       and has_function_privilege('authenticated', p.oid, 'execute')), 0::bigint, 'signed-in people cannot run the internal admin and media helpers');
 end $$;
 

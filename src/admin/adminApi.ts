@@ -54,6 +54,11 @@ const KNOWN: Record<string, string> = {
   template_not_published: "Only a published template can be withdrawn.",
   reason_needed: "Give a reason (at least 5 characters).",
   invalid_status: "That status isn’t recognised.",
+  landlord_unknown: "That landlord couldn’t be found.",
+  media_limit_invalid: "Photo and video space must be a whole number of megabytes from 50 to 20000.",
+  period_end_invalid: "That end date isn’t sensible. Leave it empty, or pick a date within the next five years.",
+  paystack_subscription_live:
+    "This landlord still has a live Paystack subscription, so their card would keep being charged. Ask them to cancel under Plan and billing → Manage billing (or cancel it in Paystack), then change the plan here.",
 };
 
 /** Turns a database error into a plain message. Never shows raw technical text. */
@@ -91,7 +96,7 @@ export function templateNextStep(t: TemplateSummary): string {
 }
 
 const ACTION_WORDS: Record<string, string> = {
-  plan_updated: "Plan changed", template_saved: "Draft saved", template_version_started: "New version started",
+  plan_updated: "Plan changed", plan_media_set: "Photo space changed", subscription_set: "Landlord's plan changed", template_saved: "Draft saved", template_version_started: "New version started",
   template_published: "Template published", template_withdrawn: "Template withdrawn",
 };
 export const actionWord = (a: string) => ACTION_WORDS[a] ?? a;
@@ -105,6 +110,17 @@ export function describeAction(action: string, detail: Record<string, unknown>):
     const b = (detail.before ?? {}) as Record<string, unknown>, a = (detail.after ?? {}) as Record<string, unknown>;
     const parts = Object.keys(FIELD_WORDS).filter((k) => b[k] !== a[k]).map((k) => `${FIELD_WORDS[k]}: ${show(b[k])} → ${show(a[k])}`);
     return parts.length ? parts.join("; ") : "No change";
+  }
+  if (action === "plan_media_set") return `${show(detail.before_mb)} MB → ${show(detail.after_mb)} MB`;
+  if (action === "subscription_set") {
+    const b = (detail.before ?? {}) as Record<string, unknown>, a = (detail.after ?? {}) as Record<string, unknown>;
+    const parts: string[] = [];
+    if (b.plan !== a.plan) parts.push(`plan: ${show(b.plan)} → ${show(a.plan)}`);
+    if (b.status !== a.status) parts.push(`status: ${statusWord(String(b.status))} → ${statusWord(String(a.status))}`);
+    if (b.period_end !== a.period_end) parts.push(`period end: ${b.period_end ? String(b.period_end).slice(0, 10) : "none"} → ${a.period_end ? String(a.period_end).slice(0, 10) : "none"}`);
+    if (typeof detail.agents_paused === "number" && detail.agents_paused > 0) parts.push(`${detail.agents_paused} agent${detail.agents_paused === 1 ? "" : "s"} paused`);
+    if (typeof detail.reason === "string") parts.push(`reason: ${detail.reason}`);
+    return parts.join("; ");
   }
   if (action === "template_published") return typeof detail.reviewed_by === "string" ? `Reviewed by ${detail.reviewed_by}` : "";
   if (action === "template_withdrawn") return typeof detail.reason === "string" ? detail.reason : "";
@@ -121,3 +137,37 @@ export const SAMPLE_VALUES: Record<string, string> = {
   payment_frequency: "yearly, in advance", start_date: "1st March 2027", end_date: "28th February 2028", caution_amount: "\u20a6100,000",
   caution_amount_words: "One Hundred Thousand Naira Only",
 };
+
+/** The statuses an admin may set, in plain words, with what each one means for the landlord. */
+export const SET_STATUS_CHOICES: { value: string; label: string }[] = [
+  { value: "active", label: "Active (has full access)" },
+  { value: "trialing", label: "Free beta (has full access)" },
+  { value: "past_due", label: "Payment due (still has access)" },
+  { value: "cancelled", label: "Cancelled (read-only, no new records)" },
+];
+
+/** Can this landlord's plan be changed by hand? Not while a live Paystack subscription would keep charging the card. */
+export const canOverride = (s: Pick<Subscriber, "out_paystack_linked" | "out_status">) => !(s.out_paystack_linked && s.out_status !== "cancelled");
+
+/** Checks the "change a landlord's plan" form before it is sent. Returns a message, or null when it is fine. */
+export function overrideProblem(reason: string, endDate: string): string | null {
+  if (reason.trim().length < 5) return "Write a reason of at least 5 characters. It is kept in the activity log.";
+  if (reason.trim().length > 300) return "The reason is too long (300 characters at most).";
+  if (endDate !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) return "Pick the end date from the calendar, or leave it empty.";
+  return null;
+}
+
+/** An empty date means no end date. Otherwise the end of that day, in the admin's own time. */
+export function endDateToIso(endDate: string): string | null {
+  if (endDate === "") return null;
+  const d = new Date(`${endDate}T23:59:59`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** Photo and video space for a plan, in whole megabytes from 50 to 20000. Returns undefined when the text is not valid. */
+export function parseMediaMb(text: string): number | undefined {
+  const t = text.trim();
+  if (!/^\d{1,5}$/.test(t)) return undefined;
+  const n = Number(t);
+  return n >= 50 && n <= 20000 ? n : undefined;
+}

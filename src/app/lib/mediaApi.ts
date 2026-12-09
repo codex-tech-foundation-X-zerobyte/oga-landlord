@@ -17,6 +17,13 @@ export async function loadOwnerBytes(): Promise<number> {
   return (data ?? []).reduce((sum, r) => sum + Number((r as { size_bytes: number }).size_bytes), 0);
 }
 
+/** This landlord's photo and video allowance in bytes (set per plan). Falls back to the beta's 250 MB if it cannot be read. */
+export async function loadOwnerLimit(): Promise<number> {
+  const { data, error } = await supabase.rpc("my_media_limit");
+  const n = Number(data);
+  return !error && Number.isFinite(n) && n > 0 ? n : LIMITS.ownerBytes;
+}
+
 // ---------- links to the files (private storage: each link works for an hour) ----------
 const cache = new Map<string, { url: string; at: number }>();
 const FRESH_MS = 50 * 60 * 1000;

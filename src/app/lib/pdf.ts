@@ -3,6 +3,8 @@
 // so ₦ is drawn as a bold N with two strokes. Letters outside Latin-1 (such as Yoruba and Igbo marks) lose
 // their marks (ọ becomes o) so a name always stays readable. All pure, so it can be checked offline.
 
+import { LOGO_JPEG_BASE64, LOGO_PX } from "./logoData";
+
 const HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 const HELV_BOLD = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
 
@@ -77,6 +79,13 @@ function lit(s: string): string {
 
 export class Page {
   private ops: string[] = [];
+  /** True once the crest has been drawn on this page, so the file carries the picture only when something uses it. */
+  usesLogo = false;
+  /** Draws the Oga Landlord crest as a square with its lower-left corner at (x, y). */
+  logo(x: number, y: number, size: number): void {
+    this.usesLogo = true;
+    this.ops.push(`q ${n(size)} 0 0 ${n(size)} ${n(x)} ${n(y)} cm /Im1 Do Q`);
+  }
   rect(x: number, y: number, w: number, h: number, color: string): void {
     this.ops.push(`${hex(color)} rg ${n(x)} ${n(y)} ${n(w)} ${n(h)} re f`);
   }
@@ -114,12 +123,19 @@ export class Page {
   get content(): string { return this.ops.join("\n"); }
 }
 
+/** The crest's JPEG bytes, as a string with one character per byte (the whole file is written byte for byte, see below). */
+function logoBinary(): string {
+  return atob(LOGO_JPEG_BASE64); // available in every browser and in Node 16 and newer
+}
+
 /** Assembles a PDF 1.4 file from one or more pages. */
 export function buildPdfPages(pages: Page[], title: string): Uint8Array<ArrayBuffer> {
   if (pages.length === 0) throw new Error("A PDF needs at least one page");
-  // objects: 1 catalog, 2 page tree, 3 and 4 fonts, 5 info, then a page object and a content object for each page
-  const first = 6;
+  const withLogo = pages.some((pg) => pg.usesLogo);
+  // objects: 1 catalog, 2 page tree, 3 and 4 fonts, 5 info, 6 the crest (only when used), then a page object and a content object for each page
+  const first = withLogo ? 7 : 6;
   const kids = pages.map((_, i) => `${first + i * 2} 0 R`).join(" ");
+  const logo = withLogo ? logoBinary() : "";
   const objs: string[] = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     `<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`,
@@ -127,12 +143,17 @@ export function buildPdfPages(pages: Page[], title: string): Uint8Array<ArrayBuf
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
     `<< /Title ${lit(pdfSafe(title))} /Producer (Oga Landlord) >>`,
   ];
+  if (withLogo) {
+    objs.push(`<< /Type /XObject /Subtype /Image /Width ${LOGO_PX} /Height ${LOGO_PX} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.length} >>\nstream\n${logo}\nendstream`);
+  }
   pages.forEach((pg, i) => {
     const content = pg.content;
-    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.w} ${PAGE.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${first + i * 2 + 1} 0 R >>`);
+    const xobjects = pg.usesLogo ? " /XObject << /Im1 6 0 R >>" : "";
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.w} ${PAGE.h}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xobjects} >> /Contents ${first + i * 2 + 1} 0 R >>`);
     objs.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
   });
-  let out = "%PDF-1.4\n";
+  // a file that holds binary data starts with a comment of high bytes, so tools do not mistake it for text
+  let out = withLogo ? "%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n" : "%PDF-1.4\n";
   const offsets: number[] = [];
   objs.forEach((o, i) => {
     offsets.push(out.length);
@@ -142,7 +163,10 @@ export function buildPdfPages(pages: Page[], title: string): Uint8Array<ArrayBuf
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
   for (const off of offsets) out += `${String(off).padStart(10, "0")} 00000 n \n`;
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return new TextEncoder().encode(out);
+  // Every character is one byte: the text is plain ASCII (non-ASCII text was turned into escapes by lit()), and the crest's bytes are 0-255.
+  const bytes = new Uint8Array(out.length);
+  for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
+  return bytes;
 }
 
 /** Assembles a one-page PDF 1.4 file. */
@@ -161,9 +185,9 @@ export function buildReceiptPdf(r: ReceiptPdf): Uint8Array<ArrayBuffer> {
   const W = PAGE.w - M * 2;
   // header band
   p.rect(0, PAGE.h - 128, PAGE.w, 128, "#3b2619");
-  p.rect(M, PAGE.h - 74, 26, 26, "#d9a94f");
-  p.text(M + 38, PAGE.h - 66, "RECEIPT", { size: 22, bold: true, color: "#fbf6ea" });
-  p.text(M + 38, PAGE.h - 86, pdfSafe(r.landlordName), { size: 11, color: "#d9cfba" });
+  p.logo(M, PAGE.h - 96, 64);
+  p.text(M + 80, PAGE.h - 62, "RECEIPT", { size: 22, bold: true, color: "#fbf6ea" });
+  p.text(M + 80, PAGE.h - 84, pdfSafe(r.landlordName), { size: 11, color: "#d9cfba" });
   p.text(PAGE.w - M, PAGE.h - 66, r.receiptNo, { size: 20, bold: true, color: "#d9a94f", align: "right" });
   p.text(PAGE.w - M, PAGE.h - 86, `Issued ${r.issuedOn}`, { size: 10, color: "#d9cfba", align: "right" });
 

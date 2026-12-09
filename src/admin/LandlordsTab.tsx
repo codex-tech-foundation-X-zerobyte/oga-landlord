@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "./client";
-import { adminError, limitLabel, statusWord, type PlanOverview, type Subscriber, type Summary } from "./adminApi";
+import {
+  SET_STATUS_CHOICES, adminError, canOverride, endDateToIso, limitLabel, overrideProblem, statusWord,
+  type PlanOverview, type Subscriber, type Summary,
+} from "./adminApi";
 
 const PAGE = 50;
 
@@ -14,15 +17,19 @@ export default function LandlordsTab() {
   const [status, setStatus] = useState("");
   const [plan, setPlan] = useState("");
   const [page, setPage] = useState(0);
+  const [editing, setEditing] = useState<Subscriber | null>(null);
+  const [done, setDone] = useState("");
+
+  const loadSummary = useCallback(async () => {
+    const [s, p] = await Promise.all([supabase.rpc("admin_summary"), supabase.rpc("admin_plan_overview")]);
+    if (s.error) return setError(adminError(s.error));
+    setSummary(((s.data ?? []) as Summary[])[0] ?? null);
+    setPlans((p.data ?? []) as PlanOverview[]);
+  }, []);
 
   useEffect(() => {
-    void (async () => {
-      const [s, p] = await Promise.all([supabase.rpc("admin_summary"), supabase.rpc("admin_plan_overview")]);
-      if (s.error) return setError(adminError(s.error));
-      setSummary(((s.data ?? []) as Summary[])[0] ?? null);
-      setPlans((p.data ?? []) as PlanOverview[]);
-    })();
-  }, []);
+    void loadSummary();
+  }, [loadSummary]);
 
   const load = useCallback(async () => {
     setRows(null);
@@ -37,6 +44,12 @@ export default function LandlordsTab() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function changed(message: string) {
+    setEditing(null);
+    setDone(message);
+    await Promise.all([load(), loadSummary()]);
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -76,14 +89,24 @@ export default function LandlordsTab() {
         <button className="bt" type="submit">Search</button>
       </form>
       <p className="msg" role="alert">{error}</p>
+      {done && <p className="msg" role="status">{done}</p>}
+      {editing && (
+        <OverrideForm
+          key={editing.out_owner_id}
+          row={editing}
+          plans={plans}
+          onCancel={() => setEditing(null)}
+          onSaved={changed}
+        />
+      )}
       <div className="tablewrap">
         <table>
           <thead>
-            <tr><th>Landlord</th><th>WhatsApp</th><th>Plan</th><th>Status</th><th>Period ends</th><th>Units</th><th>Agents</th><th>Joined</th><th>Contact</th></tr>
+            <tr><th>Landlord</th><th>WhatsApp</th><th>Plan</th><th>Status</th><th>Period ends</th><th>Units</th><th>Agents</th><th>Joined</th><th>Contact</th><th>Plan</th></tr>
           </thead>
           <tbody>
-            {rows === null && <tr><td colSpan={9}>Loading…</td></tr>}
-            {rows !== null && rows.length === 0 && <tr><td colSpan={9}>No landlords found.</td></tr>}
+            {rows === null && <tr><td colSpan={10}>Loading…</td></tr>}
+            {rows !== null && rows.length === 0 && <tr><td colSpan={10}>No landlords found.</td></tr>}
             {(rows ?? []).map((r) => {
               const p = plans.find((x) => x.out_code === r.out_plan_code);
               const overUnits = p && p.out_max_units !== null && r.out_units > p.out_max_units;
@@ -106,6 +129,13 @@ export default function LandlordsTab() {
                       <a className="bt mini" href={`https://wa.me/${r.out_phone.slice(1)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
                     ) : "—"}
                   </td>
+                  <td>
+                    {canOverride(r) ? (
+                      <button className="bt mini" type="button" onClick={() => { setDone(""); setEditing(r); }}>Change plan</button>
+                    ) : (
+                      <span className="adm-note">Paying through Paystack</span>
+                    )}
+                  </td>
                 </tr>
               );
             })}
@@ -121,5 +151,61 @@ export default function LandlordsTab() {
       )}
       <p className="adm-note">You see a landlord’s name, phone, plan and how many units and agents they have. Tenant records and payments are never shown here.</p>
     </>
+  );
+}
+
+function OverrideForm({ row, plans, onCancel, onSaved }: {
+  row: Subscriber; plans: PlanOverview[]; onCancel: () => void; onSaved: (message: string) => Promise<void>;
+}) {
+  const [plan, setPlan] = useState(row.out_plan_code);
+  const [status, setStatus] = useState(row.out_status);
+  const [end, setEnd] = useState(row.out_current_period_end ? row.out_current_period_end.slice(0, 10) : "");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const problem = overrideProblem(reason, end);
+    if (problem) return setMsg(problem);
+    setBusy(true);
+    setMsg("");
+    const { data, error } = await supabase.rpc("admin_set_subscription", {
+      p_owner: row.out_owner_id, p_plan_code: plan, p_status: status, p_period_end: endDateToIso(end), p_reason: reason.trim(),
+    });
+    setBusy(false);
+    if (error) return setMsg(adminError(error));
+    const paused = ((data ?? []) as { out_agents_paused: number }[])[0]?.out_agents_paused ?? 0;
+    const who = row.out_full_name || "the landlord";
+    await onSaved(paused > 0 ? `Saved for ${who}. ${paused} agent${paused === 1 ? " was" : "s were"} paused because they are above the new plan's limit.` : `Saved for ${who}.`);
+  }
+
+  return (
+    <form className="adm-card" onSubmit={save}>
+      <div className="adm-head"><h2>Change plan: {row.out_full_name || "landlord"}</h2></div>
+      <p className="adm-note">
+        Use this when the free beta ends, or to give someone a plan without a Paystack payment. It does not charge anyone. Agents above the new
+        plan’s limit are paused straight away. The change and your reason are kept in the activity log.
+      </p>
+      <div className="adm-two">
+        <label>Plan
+          <select value={plan} onChange={(e) => setPlan(e.target.value)}>
+            {plans.map((p) => <option key={p.out_code} value={p.out_code}>{p.out_name}</option>)}
+          </select>
+        </label>
+        <label>Status
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            {SET_STATUS_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <label>Ends on (optional)<input type="date" value={end} onChange={(e) => setEnd(e.target.value)} /></label>
+      <label>Reason (kept in the log)<input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="For example: beta ended, agreed to start on Starter" required /></label>
+      <div className="acts">
+        <button className="bt dark" type="submit" disabled={busy}>{busy ? "Saving…" : "Save change"}</button>
+        <button className="bt" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
+      </div>
+      <p className="msg adm-bad" role="alert">{msg}</p>
+    </form>
   );
 }

@@ -376,6 +376,7 @@ nav .login { font-weight: 600; padding: 10px 4px; }
 .adm-wrap { white-space: normal !important; min-width: 260px; }
 .adm-pager { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin: 14px 0; font-size: 14px; color: var(--mut); }
 .adm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+.adm-card + .tablewrap { margin-top: 16px; }
 .adm-card { background: var(--sf); border: 1px solid var(--ln); border-radius: 18px; padding: 20px; display: grid; gap: 14px; }
 .adm-card h2, .adm-head h2 { font: 400 28px/1.1 var(--serif); }
 .adm-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; margin-bottom: 4px; }

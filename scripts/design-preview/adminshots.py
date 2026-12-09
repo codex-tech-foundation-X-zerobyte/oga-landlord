@@ -42,10 +42,10 @@ TEMPLATES = [
 for st in ["Abia", "Adamawa", "Imo", "Kano"]: TEMPLATES.append(tpl(st, 1, NOTED))
 
 PLANS = [
-    dict(code="beta", name="Free beta", price_kobo=0, max_units=50, max_agents=5, tenant_portal=True, paystack_plan_code=None, active=True),
-    dict(code="starter", name="Starter", price_kobo=750000, max_units=10, max_agents=1, tenant_portal=False, paystack_plan_code="PLN_starter1", active=True),
-    dict(code="growth", name="Growth", price_kobo=1500000, max_units=30, max_agents=5, tenant_portal=True, paystack_plan_code=None, active=True),
-    dict(code="portfolio", name="Portfolio", price_kobo=2500000, max_units=None, max_agents=None, tenant_portal=True, paystack_plan_code=None, active=True),
+    dict(media_mb=250, code="beta", name="Free beta", price_kobo=0, max_units=50, max_agents=5, tenant_portal=True, paystack_plan_code=None, active=True),
+    dict(media_mb=250, code="starter", name="Starter", price_kobo=750000, max_units=10, max_agents=1, tenant_portal=False, paystack_plan_code="PLN_starter1", active=True),
+    dict(media_mb=250, code="growth", name="Growth", price_kobo=1500000, max_units=30, max_agents=5, tenant_portal=True, paystack_plan_code=None, active=True),
+    dict(media_mb=250, code="portfolio", name="Portfolio", price_kobo=2500000, max_units=None, max_agents=None, tenant_portal=True, paystack_plan_code=None, active=True),
 ]
 SUBS = [
     ("Adaeze Okafor", "+2348031110001", "beta", "trialing", 3, 1, False), ("Bode Adeyemi", "+2348031110002", "starter", "active", 8, 1, False),
@@ -86,10 +86,28 @@ def rpc(name, a):
     if name == "admin_list_subscribers":
         s = (a.get("p_search") or "").lower()
         rows = [x for x in SUBS if (not a.get("p_status") or x[3] == a["p_status"]) and (not a.get("p_plan") or x[2] == a["p_plan"]) and (not s or s in x[0].lower() or s in (x[1] or ""))]
-        out = [dict(out_owner_id=f"00000000-0000-0000-0000-{i:012d}", out_full_name=x[0], out_phone=x[1], out_plan_code=x[2], out_status=x[3], out_current_period_end=iso(20) if x[3] == "active" else None,
+        out = [dict(out_owner_id=f"00000000-0000-0000-0000-{SUBS.index(x):012d}", out_full_name=x[0], out_phone=x[1], out_plan_code=x[2], out_status=x[3], out_current_period_end=iso(20) if x[3] == "active" else None,
                     out_cancels_at_period_end=x[6], out_paystack_linked=x[3] == "active", out_units=x[4], out_agents=x[5], out_joined=iso(-i), out_total=len(rows)) for i, x in enumerate(rows)]
         o = a.get("p_offset") or 0
         return out[o:o + (a.get("p_limit") or 50)]
+    if name == "admin_set_subscription":
+        idx = int(a["p_owner"].split("-")[-1]); x = SUBS[idx]
+        plan = next((q for q in PLANS if q["code"] == a["p_plan_code"]), None)
+        if not plan: return ("err", "plan_unknown")
+        if a["p_status"] not in ("trialing", "active", "past_due", "cancelled"): return ("err", "invalid_status")
+        if len((a["p_reason"] or "").strip()) < 5: return ("err", "reason_needed")
+        if x[3] == "active": return ("err", "paystack_subscription_live")  # the mock treats every active landlord as paying through Paystack
+        paused = max(0, x[5] - plan["max_agents"]) if plan["max_agents"] is not None and a["p_status"] != "cancelled" else (x[5] if a["p_status"] == "cancelled" else 0)
+        before = dict(plan=x[2], status=x[3], period_end=None)
+        SUBS[idx] = (x[0], x[1], a["p_plan_code"], a["p_status"], x[4], x[5] - paused, False)
+        log("subscription_set", a["p_owner"], dict(reason=a["p_reason"].strip(), before=before, after=dict(plan=a["p_plan_code"], status=a["p_status"], period_end=a["p_period_end"]), agents_paused=paused))
+        return [dict(out_agents_paused=paused)]
+    if name == "admin_set_plan_media":
+        pl = next((q for q in PLANS if q["code"] == a["p_code"]), None)
+        if not pl: return ("err", "plan_unknown")
+        if a["p_mb"] is None or a["p_mb"] < 50 or a["p_mb"] > 20000: return ("err", "media_limit_invalid")
+        log("plan_media_set", pl["code"], dict(before_mb=pl["media_mb"], after_mb=a["p_mb"])); pl["media_mb"] = a["p_mb"]
+        return [dict(out_over=0)]
     if name == "admin_list_templates":
         out = []
         for t in sorted(TEMPLATES, key=lambda t: (t["state"], -t["version"])):
@@ -131,6 +149,9 @@ def handle(route, request):
         res = rpc(p.split("/")[-1], body)
         if isinstance(res, tuple): return route.fulfill(status=400, headers=hdr, content_type="application/json", body=json.dumps({"code": "P0001", "message": res[1]}))
         return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps(res))
+    if p == "/rest/v1/plans":
+        rows = [dict(code=q["code"], media_mb=q["media_mb"]) for q in PLANS]
+        return route.fulfill(status=200, headers={**hdr, "content-range": f"0-{len(rows) - 1}/{len(rows)}"}, content_type="application/json", body=json.dumps(rows))
     if p == "/rest/v1/admin_actions":
         rows = ACTIONS[: int(q.get("limit", ["200"])[0])]
         return route.fulfill(status=200, headers={**hdr, "content-range": f"0-{max(len(rows) - 1, 0)}/{len(rows)}"}, content_type="application/json", body=json.dumps(rows))
@@ -182,6 +203,25 @@ def run(pw, width):
     check(pg.get_by_label("Search landlords").input_value() == "", w + "landlords: search box cleared")
     pg.wait_for_timeout(400); shot("landlords"); no_overflow("landlords")
 
+    # --- changing one landlord's plan by hand
+    pg.get_by_label("Search landlords").fill("bode"); pg.get_by_role("button", name="Search").click(); pg.wait_for_timeout(500)
+    check(pg.get_by_role("button", name="Change plan").count() == 0 and "Paying through Paystack" in pg.locator("tbody").inner_text(), w + "override: a landlord paying through Paystack has no Change plan button")
+    pg.get_by_label("Search landlords").fill("chinedu"); pg.get_by_role("button", name="Search").click(); pg.wait_for_timeout(500)
+    pg.get_by_role("button", name="Change plan").click(); pg.wait_for_timeout(300)
+    form = pg.locator("form.adm-card", has_text="Change plan: Chinedu Okeke")
+    check(form.is_visible() and form.get_by_label("Plan").input_value() == "starter" and form.get_by_label("Status").input_value() == "past_due", w + "override: the form opens with the landlord's current plan and status")
+    shot("override_form")
+    form.get_by_label("Status").select_option("active"); form.get_by_label(re.compile("^Reason")).fill("abc")
+    form.get_by_role("button", name="Save change").click(); pg.wait_for_timeout(300)
+    check("at least 5 characters" in form.inner_text() and "Saved for" not in pg.inner_text("body"), w + "override: a short reason is refused with a plain message and nothing is sent")
+    form.get_by_label(re.compile("^Reason")).fill("Paid by bank transfer"); form.get_by_label(re.compile("^Ends on")).fill("2027-03-31")
+    form.get_by_role("button", name="Save change").click(); pg.wait_for_timeout(700)
+    check("Saved for Chinedu Okeke" in pg.inner_text("body") and "1 agent was paused" in pg.inner_text("body"), w + "override: saving says it worked and how many agents were paused")
+    check(pg.locator("form.adm-card", has_text="Change plan:").count() == 0, w + "override: the form closes after saving")
+    check("active" in pg.locator("tbody").inner_text().lower() and "payment due" not in pg.locator("tbody").inner_text().lower(), w + "override: the list shows the new status")
+    shot("override"); no_overflow("override")
+    pg.get_by_label("Search landlords").fill(""); pg.get_by_role("button", name="Search").click(); pg.wait_for_timeout(400)
+
     # --- plans
     tab("Plans")
     check(pg.locator(".adm-card").count() == 4, w + "plans: four plan cards")
@@ -201,6 +241,13 @@ def run(pw, width):
     g.get_by_label("Paystack plan code").fill("PLN_growth99"); g.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(600)
     check("on sale" in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower() and "not on sale" not in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower(), w + "plans: a valid code puts the plan on sale")
     check(pg.locator(".adm-card", has_text="Free beta").get_by_label("Paystack plan code").count() == 0, w + "plans: the free plan has no Paystack box")
+    fb = pg.locator(".adm-card", has_text="Free beta").first
+    check(fb.get_by_label(re.compile("^Photo and video space")).input_value() == "250", w + "plans: the photo space starts at 250 MB")
+    fb.get_by_label(re.compile("^Photo and video space")).fill("49"); fb.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(300)
+    check("from 50 to 20000" in fb.inner_text(), w + "plans: a photo space under 50 MB gets a plain message and nothing is sent")
+    fb.get_by_label(re.compile("^Photo and video space")).fill("300"); fb.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(700)
+    fb = pg.locator(".adm-card", has_text="Free beta").first
+    check("Saved." in fb.inner_text() and "300 MB of photos and videos" in fb.inner_text(), w + "plans: the new photo space is saved and shown")
     shot("plans"); no_overflow("plans")
 
     # --- agreements
@@ -257,6 +304,8 @@ def run(pw, width):
     txt = pg.inner_text("tbody")
     check("Template published" in txt and "Template withdrawn" in txt and "Plan changed" in txt, w + "activity: the changes just made are logged")
     check("unit limit: 10 → 5" in txt, w + "activity: a plan change says what it changed")
+    check("Landlord's plan changed" in txt and "status: Payment due → Active" in txt and "1 agent paused" in txt and "reason: Paid by bank transfer" in txt, w + "activity: a hand-made plan change says who, what, how many agents and why")
+    check("Photo space changed" in txt and "250 MB → 300 MB" in txt, w + "activity: a photo space change says from and to")
     check("Reviewed by Barr. Ada Obi" in txt, w + "activity: a publication names the reviewer")
     shot("activity"); no_overflow("activity")
 

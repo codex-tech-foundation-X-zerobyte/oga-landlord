@@ -30,7 +30,7 @@ const KNOWN: Record<string, string> = {
   already_generated: "The rent schedule for this lease has already been created.",
   media_limit_reached: "This property already has 60 photos and videos. Remove some to add more.",
   media_video_limit: "This property already has 6 videos. Remove one to add another.",
-  media_quota: "You have used all your photo and video space (250 MB). Remove some files to add more.",
+  media_quota: "You have used all the photo and video space on your plan. Remove some files, or move to a bigger plan, to add more.",
   media_too_big: "That file is too big. Photos can be up to 5 MB and videos up to 40 MB.",
   media_bad_type: "Only photos (JPEG, PNG, WebP) and videos (MP4, MOV, WebM) can be added.",
   media_caption_too_long: "Keep the caption to 140 letters or fewer.",

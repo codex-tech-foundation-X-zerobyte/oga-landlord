@@ -196,6 +196,12 @@ values ('property-media', 'property-media', false, 41943040,
         array['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime', 'video/webm'])
 on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
+-- The three policies on storage.objects are created inside a block that tolerates one thing: on some Supabase projects the command-line
+-- login does not own the storage tables ("must be owner of table objects"). Then the migration still succeeds, says so in a notice, and
+-- the three statements below are run once by hand in the dashboard SQL editor (GO-LIVE.md, step 2). Without this, one refused policy
+-- would stop `supabase db push` here and block every later migration.
+do $storage_policies$
+begin
 -- A file may be read by whoever may see its row (the row's own access rules apply inside these checks). The landlord may also read
 -- his own orphaned files: removing a file through the storage service needs to read it first.
 create policy property_media_read on storage.objects for select to authenticated
@@ -214,3 +220,7 @@ create policy property_media_remove on storage.objects for delete to authenticat
     exists (select 1 from public.media_orphans o where o.path = name and o.owner_id = (select auth.uid()))
     or exists (select 1 from public.property_media m
                 where (m.storage_path = name or m.thumb_path = name) and m.owner_id = (select auth.uid()) and m.status = 'pending')));
+exception when insufficient_privilege then
+  raise notice 'MEDIA POLICIES NOT CREATED: this login does not own storage.objects. Run the three create policy statements (property_media_read, property_media_upload, property_media_remove) from 0015_property_media.sql in the SQL editor.';
+end
+$storage_policies$;

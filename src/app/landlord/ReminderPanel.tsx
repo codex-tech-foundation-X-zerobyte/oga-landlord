@@ -33,14 +33,15 @@ export function ReminderPanel({ target, onClose }: { target: ReminderTarget; onC
     void (async () => {
       const [p, s, r] = await Promise.all([
         supabase.from("properties").select("pay_bank_name, pay_account_name, pay_account_number, pay_note").eq("id", target.propertyId).maybeSingle(),
-        supabase.from("landlord_settings").select("reminder_template").eq("owner_id", target.ownerId).maybeSingle(),
+        // goes through a function so a connected agent reads the landlord's wording too (the table itself is landlord-only)
+        supabase.rpc("get_reminder_template", { p_owner: target.ownerId }),
         supabase.from("reminders").select("sent_at").eq("lease_id", target.leaseId).order("sent_at", { ascending: false }).limit(1),
       ]);
       if (!active) return;
       const failed = p.error ?? s.error ?? r.error;
       if (failed) setError(friendlyError(failed));
       setAccount((p.data as PaymentAccount | null) ?? null);
-      setTemplate((s.data as { reminder_template: string | null } | null)?.reminder_template ?? null);
+      setTemplate(typeof s.data === "string" && s.data.trim() !== "" ? s.data : null);
       setLastSent(((r.data ?? []) as { sent_at: string }[])[0]?.sent_at ?? null);
       setReady(true);
     })();

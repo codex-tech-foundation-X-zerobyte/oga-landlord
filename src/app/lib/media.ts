@@ -7,7 +7,7 @@ export const LIMITS = {
   rawPhotoBytes: 30 * 1024 * 1024, // what we will try to shrink; the stored photo is far smaller
   perProperty: 60,
   videosPerProperty: 6,
-  ownerBytes: 250 * 1024 * 1024,
+  ownerBytes: 250 * 1024 * 1024, // the space of the free beta; each plan can have its own (plans.media_mb), see Usage.ownerLimit
   captionMax: 140,
   photoMaxEdge: 1600,
   thumbMaxEdge: 480,
@@ -58,13 +58,14 @@ export function fitWithin(w: number, h: number, max: number): { w: number; h: nu
   return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
 }
 
-export interface Usage { propertyFiles: number; propertyVideos: number; ownerBytes: number }
+export interface Usage { propertyFiles: number; propertyVideos: number; ownerBytes: number; /** this landlord's allowance in bytes; the beta's 250 MB when not known */ ownerLimit?: number }
 
 /** Whether `count` more files of this kind would fit, going by what the app knows. The database has the last word. */
 export function roomFor(usage: Usage, kind: MediaKind, incoming: { files: number; videos: number; bytes: number }): { ok: true } | { ok: false; reason: string } {
   if (usage.propertyFiles + incoming.files > LIMITS.perProperty) return { ok: false, reason: `A property can hold ${LIMITS.perProperty} photos and videos. Remove some first.` };
   if (kind === "video" && usage.propertyVideos + incoming.videos > LIMITS.videosPerProperty) return { ok: false, reason: `A property can hold ${LIMITS.videosPerProperty} videos. Remove one first.` };
-  if (usage.ownerBytes + incoming.bytes > LIMITS.ownerBytes) return { ok: false, reason: `You have used your ${formatBytes(LIMITS.ownerBytes)} of photo and video space. Remove some files first.` };
+  const limit = usage.ownerLimit ?? LIMITS.ownerBytes;
+  if (usage.ownerBytes + incoming.bytes > limit) return { ok: false, reason: `You have used your ${formatBytes(limit)} of photo and video space. Remove some files first, or move to a bigger plan.` };
   return { ok: true };
 }
 

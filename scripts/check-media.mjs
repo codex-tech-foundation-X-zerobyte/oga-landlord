@@ -92,4 +92,23 @@ ok("alt text says something useful", () => {
   assert.equal(m.altText({ caption: "Kitchen", kind: "photo" }, "Okeke Court"), "Kitchen");
   assert.equal(m.altText({ caption: null, kind: "video" }, "Okeke Court, Flat 2"), "Video of Okeke Court, Flat 2");
 });
+
+// ---- space by plan (migration 0018) ----
+const sql18 = readFileSync("supabase/migrations/0018_media_by_plan.sql", "utf8");
+ok("the allowance follows the plan: the database and the app agree on the starting 250 MB", () => {
+  assert.ok(sql18.includes("coalesce((select pl.media_mb::bigint * 1048576") && sql18.includes("262144000::bigint"));
+  assert.equal(m.LIMITS.ownerBytes, 262144000);
+  assert.ok(sql18.includes("media_mb int not null default 250"));
+  assert.equal((sql18.match(/app\.owner_media_bytes\(v_uid\)/g) ?? []).length, 2, "both reserving and confirming use the plan's allowance");
+  assert.ok(!sql18.includes("> 262144000"), "no fixed 250 MB check is left in the functions");
+});
+ok("the app checks against the landlord's own allowance", () => {
+  const u = { propertyFiles: 1, propertyVideos: 0, ownerBytes: 80 * MB };
+  assert.equal(m.roomFor({ ...u, ownerLimit: 100 * MB }, "video", { files: 1, videos: 1, bytes: 30 * MB }).ok, false);
+  assert.equal(m.roomFor({ ...u, ownerLimit: 500 * MB }, "video", { files: 1, videos: 1, bytes: 30 * MB }).ok, true);
+  assert.equal(m.roomFor(u, "video", { files: 1, videos: 1, bytes: 30 * MB }).ok, true, "no allowance given means the beta's 250 MB");
+  const r = m.roomFor({ ...u, ownerLimit: 100 * MB }, "video", { files: 1, videos: 1, bytes: 30 * MB });
+  assert.ok(!r.ok && r.reason.includes("100 MB"), "the message names the landlord's own allowance");
+});
+
 console.log(`\n${n} checks passed`);

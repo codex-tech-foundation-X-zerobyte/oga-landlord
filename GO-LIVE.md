@@ -30,7 +30,7 @@ Use **test mode** for Paystack throughout, and switch to live only in step 9.
 ```bash
 npx supabase login
 npx supabase link --project-ref REF
-npx supabase db push          # applies migrations 0001 to 0015
+npx supabase db push          # applies migrations 0001 to 0018
 ```
 
 Then open the project's **SQL editor**, paste the whole of `supabase/seed/agreement_draft.sql`, and run it (it is not part of `db push`).
@@ -41,14 +41,15 @@ Then open the project's **SQL editor**, paste the whole of `supabase/seed/agreem
 select count(*) from public.states;                         -- 37
 select count(*) from public.agreement_templates;            -- 37, every one a draft
 select count(*) from public.agreement_templates where lawyer_reviewed_at is not null;   -- 0
-select code, price_kobo, paystack_plan_code, max_units, max_agents from public.plans order by price_kobo;   -- 4 plans, no Paystack codes yet
+select code, price_kobo, paystack_plan_code, max_units, max_agents, media_mb from public.plans order by price_kobo;   -- 4 plans, no Paystack codes yet, media_mb 250 each
 select id, public, file_size_limit from storage.buckets where id = 'property-media';     -- one row: false, 41943040
 select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'property_media_%';   -- 3 rows
 ```
 
-If `db push` stops on the last migration with *must be owner of table objects*, the storage policies could not be created from the command line.
-Run the three `create policy ... on storage.objects` statements from the end of `supabase/migrations/0015_property_media.sql` in the SQL editor, then
-re-run the last two checks above. (The rest of that migration is already applied.)
+If the last check returns 0 rows instead of 3, the storage policies could not be created from the command line (`db push` prints a notice
+starting *MEDIA POLICIES NOT CREATED*; it does not stop, and the later migrations are applied). Run the three `create policy ... on storage.objects`
+statements from the end of `supabase/migrations/0015_property_media.sql` (the lines between `begin` and `exception`) in the SQL editor, then
+re-run the last two checks above.
 
 ## 3. Sign-in settings (Authentication in the dashboard)
 
@@ -121,7 +122,8 @@ Landlords cannot create an agreement for a state until a lawyer-reviewed templat
    npx supabase secrets set PAYSTACK_SECRET_KEY=sk_test_... SITE_URL=SITE
    ```
 3. In Paystack set the webhook URL to `https://REF.supabase.co/functions/v1/paystack-webhook`.
-4. In **Admin → Plans** paste each plan's `PLN_...` code and save. A plan without a code cannot be bought.
+4. In **Admin → Plans** paste each plan's `PLN_...` code and save. A plan without a code cannot be bought. While you are there, set each plan's real
+   unit and agent limits and its **Photo and video space (MB per landlord)** (it starts at 250 for every plan).
 5. As a test landlord choose a plan and pay with one of Paystack's test cards (see Paystack's documentation for current test card numbers).
 
 **Check:** after paying, the landlord's plan shows as active with a renewal date; the Landlords tab shows "Active"; cancelling at the end of the period is possible; `smoke-live` now shows the three payment functions as refusing strangers and not allowing other websites.
@@ -146,14 +148,17 @@ Use three addresses you control (for example `you+landlord@...`, `you+agent@...`
 | Tenant | Report a repair | The landlord sees it on Home and under Repair requests |
 | Landlord | End the tenant's lease (on the tenant's page) | The tenant no longer sees any photos |
 | Landlord | Make an agreement for the published test state | A PDF with the right names and rent |
-| Admin | Open the Landlords tab, then Activity | The rehearsal landlord is listed; your plan and template changes are in the log |
+| Landlord | Download a receipt PDF and an agreement PDF | The Oga Landlord crest is in the receipt's brown header and in every agreement page's top corner |
+| Agent | Open a reminder on an overdue charge (after the landlord saved their own reminder wording under Money) | The agent sees the landlord's wording, not the standard one |
+| Admin | Open the Landlords tab, find the rehearsal landlord, **Change plan**: move them to a plan with fewer agents than they have, with a written reason | "Saved", the number of agents paused is shown, and the landlord's agents list shows the extra agents paused |
+| Admin | Open the Landlords tab, then Activity | The rehearsal landlord is listed; your plan, photo space, landlord plan changes and template changes are in the log |
 
 **Check:** every row behaves as described. Anything that does not is a bug to fix before real users. Then run `smoke-live` once more.
 
 ## 9. Before real landlords
 
 - [ ] **Backups.** The free Supabase plan does not keep daily backups. Move to a paid plan, or at least export the database on a schedule, before you hold anyone's real rent records.
-- [ ] **Space.** The free plan holds 1 GB in total (database and photos together). Each landlord may use up to 250 MB of photos and video; watch the total (`select sum(size_bytes) from public.property_media;`).
+- [ ] **Space.** The free plan holds 1 GB in total (database and photos together). Each landlord's photo and video space comes from their plan (Admin → Plans, 250 MB to begin with); watch the total (`select sum(size_bytes) from public.property_media;`) and lower a plan's space if you need to. Lowering never deletes anything: it only stops that plan's landlords adding more.
 - [ ] **Paystack live.** Create the three plans in live mode, put the live codes in **Admin → Plans**, then `npx supabase secrets set PAYSTACK_SECRET_KEY=sk_live_...` and point the **live** webhook to the same function URL. Make one real small subscription yourself and refund it.
 - [ ] **Legal.** A lawyer has reviewed the privacy notice and every state's agreement wording you intend to offer.
 - [ ] **Clean out the test data**: the rehearsal users (Authentication → Users), and the test agreement template (publish a real one or withdraw it).
@@ -195,4 +200,4 @@ Also look at the Supabase logs for repeated errors, and the Landlords tab for pe
 2. Which email-sending service will send the sign-up emails?
 3. Which lawyer will review the agreement wording, and for which states first?
 4. Which domain and host will the site use?
-5. When does the free beta end, and how will beta landlords be moved onto a paid plan? (Today that would be done by hand in SQL; a button for it is a listed follow-up.)
+5. When does the free beta end, and how will beta landlords be moved onto a paid plan? (The tool exists: **Admin → Landlords → Change plan**, one landlord at a time, with a reason that goes in the activity log. It does not charge anyone and does not email anyone, so tell the landlord first. A landlord who has paid through Paystack cannot be changed this way; they cancel under Manage billing first.)

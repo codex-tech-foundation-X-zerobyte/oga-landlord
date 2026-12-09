@@ -209,7 +209,8 @@ export function buildAgreementPdf(a: AgreementPdf): Uint8Array<ArrayBuffer> {
   // header and footer on every page, now that the page count is known
   const total = pages.length;
   pages.forEach((pg, i) => {
-    pg.text(M, PAGE.h - 40, pdfSafe(a.place), { size: 8.5, color: MUTED });
+    pg.logo(M, PAGE.h - 47, 20);
+    pg.text(M + 28, PAGE.h - 40, pdfSafe(a.place), { size: 8.5, color: MUTED });
     pg.text(PAGE.w - M, PAGE.h - 40, "Tenancy agreement", { size: 8.5, color: MUTED, align: "right" });
     pg.line(M, PAGE.h - 48, M + W, PAGE.h - 48, "#efe8d8", 0.6);
     pg.line(M, 62, M + W, 62, "#efe8d8", 0.6);
