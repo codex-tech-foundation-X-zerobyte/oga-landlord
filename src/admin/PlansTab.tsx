@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "./client";
-import { adminError, limitLabel, naira, parseLimit, parseMediaMb, type PlanOverview } from "./adminApi";
+import { adminError, limitLabel, naira, parseLimit, parseMediaMb, parsePriceNaira, type PlanOverview } from "./adminApi";
 
 export default function PlansTab() {
   const [plans, setPlans] = useState<PlanOverview[] | null>(null);
@@ -22,9 +22,9 @@ export default function PlansTab() {
   return (
     <>
       <p className="adm-note">
-        Limits and the Paystack link are set here. A price must always equal the amount of its Paystack plan, so prices are shown but not editable:
-        to change one, create a new Paystack plan first. Lowering a limit never cuts anyone off: it stops <b>new</b> units and connections, and
-        tells you who is now above the limit.
+        Everything about a plan is set here — its price, what comes with it, and whether it is on sale — and the
+        backend reads it from here, so there is nothing to set up in Paystack first. A new price applies to new
+        payments only: landlords who already paid keep the month they paid for.
       </p>
       <p className="msg" role="alert">{error}</p>
       {plans === null && <p>Loading…</p>}
@@ -42,17 +42,31 @@ function PlanCard({ plan, mediaMb, onSaved }: { plan: PlanOverview; mediaMb: num
   const [agents, setAgents] = useState(plan.out_max_agents === null ? "" : String(plan.out_max_agents));
   const [media, setMedia] = useState(String(mediaMb));
   const [portal, setPortal] = useState(plan.out_tenant_portal);
-  const [code, setCode] = useState(plan.out_paystack_plan_code ?? "");
   const [active, setActive] = useState(plan.out_active);
+  const [price, setPrice] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [bad, setBad] = useState(false);
 
-  const onSale = !free && plan.out_active && plan.out_paystack_plan_code !== null;
+  const onSale = !free && plan.out_active;
   const dirty =
     name !== plan.out_name || units !== (plan.out_max_units === null ? "" : String(plan.out_max_units)) ||
     agents !== (plan.out_max_agents === null ? "" : String(plan.out_max_agents)) || portal !== plan.out_tenant_portal ||
-    code.trim() !== (plan.out_paystack_plan_code ?? "") || active !== plan.out_active || media.trim() !== String(mediaMb);
+    active !== plan.out_active || media.trim() !== String(mediaMb);
+
+  async function updatePrice() {
+    const kobo = parsePriceNaira(price);
+    if (kobo === undefined) return setMsg("Price: enter a whole number of naira from ₦100 to ₦10,000,000.");
+    if (!window.confirm(`Change ${plan.out_name}’s monthly price from ${naira(plan.out_price_kobo)} to ${naira(kobo)}? Landlords who already paid keep the month they paid for; the new price applies to new payments.`)) return;
+    setBusy(true);
+    setMsg("");
+    const { error } = await supabase.rpc("admin_update_plan_price", { p_code: plan.out_code, p_price_kobo: kobo });
+    setBusy(false);
+    if (error) return setMsg(adminError(error));
+    setPrice("");
+    setMsg("Price saved.");
+    await onSaved();
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -65,8 +79,7 @@ function PlanCard({ plan, mediaMb, onSaved }: { plan: PlanOverview; mediaMb: num
     setBusy(true);
     setMsg("");
     const { data, error } = await supabase.rpc("admin_update_plan", {
-      p_code: plan.out_code, p_name: name, p_max_units: u, p_max_agents: a, p_tenant_portal: portal,
-      p_paystack_plan_code: code.trim() === "" ? null : code.trim(), p_active: active,
+      p_code: plan.out_code, p_name: name, p_max_units: u, p_max_agents: a, p_tenant_portal: portal, p_active: active,
     });
     if (error) { setBusy(false); return setMsg(adminError(error)); }
     let overMedia = 0;
@@ -98,6 +111,15 @@ function PlanCard({ plan, mediaMb, onSaved }: { plan: PlanOverview; mediaMb: num
         {plan.out_over_agents > 0 && <> {plan.out_over_agents} above the agent limit.</>}
       </p>
       <label>Name<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} required /></label>
+      {!free && (
+        <>
+          <label>Price a month (₦)<input inputMode="numeric" value={price} placeholder={String(plan.out_price_kobo / 100)} onChange={(e) => setPrice(e.target.value)} /></label>
+          <div className="acts">
+            <button className="bt" type="button" disabled={busy || price.trim() === ""} onClick={() => void updatePrice()}>{busy ? "Saving…" : "Update price"}</button>
+          </div>
+          <p className="adm-note">The price is what landlords pay on Paystack. It applies to new payments only.</p>
+        </>
+      )}
       <div className="adm-two">
         <label>Units allowed<input inputMode="numeric" value={units} placeholder="Unlimited" onChange={(e) => setUnits(e.target.value)} /></label>
         <label>Agents allowed<input inputMode="numeric" value={agents} placeholder="Unlimited" onChange={(e) => setAgents(e.target.value)} /></label>
@@ -105,11 +127,7 @@ function PlanCard({ plan, mediaMb, onSaved }: { plan: PlanOverview; mediaMb: num
       <label>Photo and video space (MB per landlord)<input inputMode="numeric" value={media} onChange={(e) => setMedia(e.target.value)} /></label>
       <label className="adm-check"><input type="checkbox" checked={portal} onChange={(e) => setPortal(e.target.checked)} /> Includes the tenant portal</label>
       {!free && (
-        <>
-          <label>Paystack plan code<input value={code} placeholder="PLN_xxxxxxxx" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value)} /></label>
-          <label className="adm-check"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Available to buy</label>
-          {!plan.out_paystack_plan_code && <p className="adm-note">Without a Paystack plan code nobody can buy this plan. Create the plan in Paystack (monthly, exactly {naira(plan.out_price_kobo)}) and paste its code here.</p>}
-        </>
+        <label className="adm-check"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Available to buy</label>
       )}
       <p className="adm-note">Now: {limitLabel(plan.out_max_units)} units, {limitLabel(plan.out_max_agents)} agents, {mediaMb} MB of photos and videos.</p>
       <div className="acts">

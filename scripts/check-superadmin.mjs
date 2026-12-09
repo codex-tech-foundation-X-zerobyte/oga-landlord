@@ -16,6 +16,7 @@ async function load(entry, name) {
 }
 const a = await load("src/app/lib/agreement.ts", "agreement");
 const api = await load("src/admin/adminApi.ts", "adminapi");
+const billing = await load("src/app/lib/billing.ts", "billing");
 const sql = readFileSync("supabase/migrations/0014_superadmin.sql", "utf8");
 const seed = readFileSync("supabase/seed/agreement_draft.sql", "utf8");
 
@@ -84,7 +85,8 @@ ok("limits: empty is unlimited, junk is refused", () => {
 });
 ok("errors are plain words, never raw text", () => {
   assert.match(api.adminError({ message: "template_has_notes" }), /reviewer notes/);
-  assert.match(api.adminError({ message: "paystack_code_in_use" }), /already uses/);
+  assert.match(api.adminError({ message: "plan_price_invalid" }), /whole number of naira/);
+  assert.match(api.adminError({ message: "free_plan_no_price" }), /no price to set/);
   assert.match(api.adminError({ code: "42501", message: "permission denied for table plans" }), /permission/);
   const generic = api.adminError({ message: "relation \"x\" does not exist at character 14" });
   assert.equal(generic, "Something went wrong. Please try again.");
@@ -93,8 +95,17 @@ ok("errors are plain words, never raw text", () => {
 ok("every error code the migration raises has a plain message", () => {
   const codes = new Set([...sql.matchAll(/raise exception '([a-z_]+)'/g)].map((m) => m[1]));
   codes.delete("template_is_final");
+  // 0019 dropped and recreated admin_update_plan without Paystack plan codes, so these four are only
+  // raised by the old 0014 version and can never reach the admin page any more.
+  for (const retired of ["free_plan_has_no_paystack", "paystack_code_in_use", "paystack_code_invalid", "paystack_code_required"]) codes.delete(retired);
+  const sql19 = readFileSync("supabase/migrations/0019_admin_plan_price.sql", "utf8");
+  for (const m of sql19.matchAll(/raise exception '([a-z_]+)'/g)) codes.add(m[1]);
   for (const c of codes) {
-    assert.notEqual(api.adminError({ message: c }), "Something went wrong. Please try again.", c + " has no message");
+    // A code counts as covered if either page that can hear it has a plain message for it:
+    // admin words through adminError, checkout words (billing_create_checkout) through checkoutMessage.
+    const adminMsg = api.adminError({ message: c });
+    const billingMsg = billing.checkoutMessage(c);
+    assert.ok(adminMsg !== "Something went wrong. Please try again." || billingMsg !== "Something went wrong. Nothing was charged. Please try again.", c + " has no message");
   }
   assert.notEqual(api.adminError({ message: "template_is_final" }), "Something went wrong. Please try again.");
 });
@@ -109,11 +120,19 @@ ok("next step for a template reads in plain words", () => {
   assert.equal(api.templateNextStep({ ...base, out_status: "withdrawn" }), "Withdrawn: start a new version");
 });
 ok("the log describes a plan change by what changed", () => {
-  const d = { before: { name: "Starter", max_units: 10, max_agents: 1, tenant_portal: false, paystack_plan_code: null, active: true }, after: { name: "Starter", max_units: null, max_agents: 1, tenant_portal: true, paystack_plan_code: "PLN_abc123", active: true } };
-  assert.equal(api.describeAction("plan_updated", d), "unit limit: 10 → unlimited/none; tenant portal: no → yes; Paystack plan: unlimited/none → PLN_abc123");
+  const d = { before: { name: "Starter", max_units: 10, max_agents: 1, tenant_portal: false, active: true }, after: { name: "Starter", max_units: null, max_agents: 1, tenant_portal: true, active: true } };
+  assert.equal(api.describeAction("plan_updated", d), "unit limit: 10 → unlimited/none; tenant portal: no → yes");
   assert.equal(api.describeAction("plan_updated", { before: d.before, after: d.before }), "No change");
+  assert.equal(api.describeAction("plan_price_set", { before_kobo: 750000, after_kobo: 1000000 }), "₦7,500 → ₦10,000");
+  assert.equal(api.actionWord("plan_price_set"), "Price changed");
   assert.equal(api.describeAction("template_published", { reviewed_by: "Barr. Ada Obi" }), "Reviewed by Barr. Ada Obi");
   assert.equal(api.describeAction("something_new", {}), "");
+});
+ok("a price typed in naira becomes kobo, and junk or a too-small or absurd price is refused", () => {
+  assert.equal(api.parsePriceNaira("7500"), 750000);
+  assert.equal(api.parsePriceNaira(" 100 "), 10000);
+  assert.equal(api.parsePriceNaira("10000000"), 1000000000);
+  for (const bad of ["", "99", "10000001", "7.5", "-100", "abc", "1e3", "7500NGN", "000000000"]) assert.equal(api.parsePriceNaira(bad), undefined, bad);
 });
 ok("a preview with sample details leaves nothing unfilled", () => {
   const f = a.fillTemplate(good + "{{caution_amount}} {{agreement_date}} {{landlord_address}} {{tenant_address}}", api.SAMPLE_VALUES);

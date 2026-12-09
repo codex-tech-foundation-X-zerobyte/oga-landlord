@@ -35,7 +35,7 @@ export function Billing() {
 
   const load = useCallback(async () => {
     const [p, s, u, a] = await Promise.all([
-      supabase.from("plans").select("code, name, price_kobo, max_units, max_agents, tenant_portal, active").order("price_kobo"),
+      supabase.from("plans").select("code, name, price_kobo, max_units, max_agents, tenant_portal, media_mb, active").order("price_kobo"),
       supabase.from("subscriptions").select("plan_code, status, current_period_end, paystack_subscription_code, cancels_at_period_end").maybeSingle(),
       supabase.from("units").select("id", { count: "exact", head: true }),
       supabase.from("agent_assignments").select("id", { count: "exact", head: true }).eq("status", "active"),
@@ -165,6 +165,7 @@ export function Billing() {
                     <li>{limitText(p.max_units, "unit", "units")}</li>
                     <li>{p.max_agents === 0 ? "No agents" : limitText(p.max_agents, "active agent", "active agents")}</li>
                     <li>{p.tenant_portal ? "Tenant portal included" : "No tenant portal"}</li>
+                    <li>{p.media_mb} MB of photos and videos</li>
                   </ul>
                   {mine ? <span className="pill good">Your plan</span> : (
                     <button className="bt dark" type="button" disabled={!allowed || busy !== ""} onClick={() => void subscribe(p)}>{busy === p.code ? "Opening payment page…" : "Subscribe"}</button>
@@ -174,7 +175,7 @@ export function Billing() {
             })}
           </div>
           {forSale.length === 0 && <div className="card empty"><p className="muted">Paid plans aren’t open yet. You’re all set on your current plan.</p></div>}
-          <p className="muted">Payments are handled by Paystack on their own secure page. We never see or store your card details. Plans renew monthly until you cancel.</p>
+          <p className="muted">Payments are one-time for one month at the price shown. Nothing renews automatically and your card is never stored by Oga Landlord. Payments are handled by Paystack on their own secure page. We never see or store your card details.</p>
         </>
       )}
     </section>

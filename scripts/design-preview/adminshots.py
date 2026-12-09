@@ -42,10 +42,10 @@ TEMPLATES = [
 for st in ["Abia", "Adamawa", "Imo", "Kano"]: TEMPLATES.append(tpl(st, 1, NOTED))
 
 PLANS = [
-    dict(media_mb=250, code="beta", name="Free beta", price_kobo=0, max_units=50, max_agents=5, tenant_portal=True, paystack_plan_code=None, active=True),
-    dict(media_mb=250, code="starter", name="Starter", price_kobo=750000, max_units=10, max_agents=1, tenant_portal=False, paystack_plan_code="PLN_starter1", active=True),
-    dict(media_mb=250, code="growth", name="Growth", price_kobo=1500000, max_units=30, max_agents=5, tenant_portal=True, paystack_plan_code=None, active=True),
-    dict(media_mb=250, code="portfolio", name="Portfolio", price_kobo=2500000, max_units=None, max_agents=None, tenant_portal=True, paystack_plan_code=None, active=True),
+    dict(media_mb=250, code="beta", name="Free beta", price_kobo=0, max_units=50, max_agents=5, tenant_portal=True, active=True),
+    dict(media_mb=250, code="starter", name="Starter", price_kobo=750000, max_units=10, max_agents=1, tenant_portal=False, active=True),
+    dict(media_mb=250, code="growth", name="Growth", price_kobo=1500000, max_units=30, max_agents=5, tenant_portal=True, active=True),
+    dict(media_mb=250, code="portfolio", name="Portfolio", price_kobo=2500000, max_units=None, max_agents=None, tenant_portal=True, active=True),
 ]
 SUBS = [
     ("Adaeze Okafor", "+2348031110001", "beta", "trialing", 3, 1, False), ("Bode Adeyemi", "+2348031110002", "starter", "active", 8, 1, False),
@@ -63,7 +63,7 @@ def overview():
     for p in PLANS:
         subs = [s for s in SUBS if s[2] == p["code"] and s[3] in ("trialing", "active", "past_due")]
         rows.append(dict(out_code=p["code"], out_name=p["name"], out_price_kobo=p["price_kobo"], out_max_units=p["max_units"], out_max_agents=p["max_agents"],
-                         out_tenant_portal=p["tenant_portal"], out_paystack_plan_code=p["paystack_plan_code"], out_active=p["active"], out_subscribers=len(subs),
+                         out_tenant_portal=p["tenant_portal"], out_active=p["active"], out_subscribers=len(subs),
                          out_over_units=len([s for s in subs if p["max_units"] is not None and s[4] > p["max_units"]]),
                          out_over_agents=len([s for s in subs if p["max_agents"] is not None and s[5] > p["max_agents"]])))
     return rows
@@ -76,13 +76,19 @@ def rpc(name, a):
     if name == "admin_plan_overview": return overview()
     if name == "admin_update_plan":
         p = next(x for x in PLANS if x["code"] == a["p_code"])
-        if a["p_paystack_plan_code"] and not re.match(r"^PLN_[A-Za-z0-9]{6,40}$", a["p_paystack_plan_code"]): return ("err", "paystack_code_invalid")
-        before = {k: p[k] for k in ("name", "max_units", "max_agents", "tenant_portal", "paystack_plan_code", "active")}
-        p.update(name=a["p_name"], max_units=a["p_max_units"], max_agents=a["p_max_agents"], tenant_portal=a["p_tenant_portal"], paystack_plan_code=a["p_paystack_plan_code"], active=a["p_active"])
+        before = {k: p[k] for k in ("name", "max_units", "max_agents", "tenant_portal", "active")}
+        p.update(name=a["p_name"], max_units=a["p_max_units"], max_agents=a["p_max_agents"], tenant_portal=a["p_tenant_portal"], active=a["p_active"])
         after = {k: p[k] for k in before}
         log("plan_updated", p["code"], dict(before=before, after=after))
         o = next(r for r in overview() if r["out_code"] == p["code"])
         return [dict(out_over_units=o["out_over_units"], out_over_agents=o["out_over_agents"])]
+    if name == "admin_update_plan_price":
+        p = next((x for x in PLANS if x["code"] == a["p_code"]), None)
+        if not p: return ("err", "plan_unknown")
+        if p["code"] == "beta": return ("err", "free_plan_no_price")
+        if a["p_price_kobo"] is None or a["p_price_kobo"] < 10000 or a["p_price_kobo"] > 1000000000: return ("err", "plan_price_invalid")
+        log("plan_price_set", p["code"], dict(before_kobo=p["price_kobo"], after_kobo=a["p_price_kobo"])); p["price_kobo"] = a["p_price_kobo"]
+        return None
     if name == "admin_list_subscribers":
         s = (a.get("p_search") or "").lower()
         rows = [x for x in SUBS if (not a.get("p_status") or x[3] == a["p_status"]) and (not a.get("p_plan") or x[2] == a["p_plan"]) and (not s or s in x[0].lower() or s in (x[1] or ""))]
@@ -226,8 +232,8 @@ def run(pw, width):
     tab("Plans")
     check(pg.locator(".adm-card").count() == 4, w + "plans: four plan cards")
     card = pg.locator(".adm-card", has_text="Starter").first
-    check("on sale" in card.inner_text().lower() and "not on sale" not in card.inner_text().lower(), w + "plans: a paid plan with a code is on sale")
-    check("not on sale yet" in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower(), w + "plans: a paid plan with no code says it is not on sale yet")
+    check("on sale" in card.inner_text().lower() and "not on sale" not in card.inner_text().lower(), w + "plans: a paid plan that is active is on sale")
+    check("on sale" in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower() and "not on sale" not in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower(), w + "plans: no Paystack code is needed for a plan to be on sale")
     check(card.get_by_role("button", name="Save changes").is_disabled(), w + "plans: nothing to save until something changes")
     units = card.get_by_label("Units allowed"); units.fill("abc")
     card.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(300)
@@ -236,11 +242,12 @@ def run(pw, width):
     check("Saved." in card.inner_text() and "above the unit limit" in card.inner_text(), w + "plans: lowering a limit saves and reports who is over it")
     check("nobody has been cut off" in card.inner_text().lower() or "Nobody has been cut off" in card.inner_text(), w + "plans: says nobody was cut off")
     g = pg.locator(".adm-card", has_text="Growth").first
-    g.get_by_label("Paystack plan code").fill("starter-plan"); g.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(500)
-    check("looks like PLN_" in g.inner_text(), w + "plans: a wrong Paystack code is explained in plain words")
-    g.get_by_label("Paystack plan code").fill("PLN_growth99"); g.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(600)
-    check("on sale" in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower() and "not on sale" not in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower(), w + "plans: a valid code puts the plan on sale")
-    check(pg.locator(".adm-card", has_text="Free beta").get_by_label("Paystack plan code").count() == 0, w + "plans: the free plan has no Paystack box")
+    g.get_by_label("Price a month (₦)").fill("abc"); g.get_by_role("button", name="Update price").click(); pg.wait_for_timeout(300)
+    check("from ₦100 to ₦10,000,000" in g.inner_text(), w + "plans: junk in the price gets a plain message and nothing is sent")
+    g.get_by_label("Price a month (₦)").fill("10000"); g.get_by_role("button", name="Update price").click(); pg.wait_for_timeout(700)
+    g = pg.locator(".adm-card", has_text="Growth").first
+    check("Price saved." in g.inner_text() and "₦10,000 a month" in g.inner_text(), w + "plans: a new price is saved and shown")
+    check(pg.locator(".adm-card", has_text="Free beta").get_by_label("Price a month (₦)").count() == 0, w + "plans: the free plan has no price box")
     fb = pg.locator(".adm-card", has_text="Free beta").first
     check(fb.get_by_label(re.compile("^Photo and video space")).input_value() == "250", w + "plans: the photo space starts at 250 MB")
     fb.get_by_label(re.compile("^Photo and video space")).fill("49"); fb.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(300)
@@ -306,6 +313,7 @@ def run(pw, width):
     check("unit limit: 10 → 5" in txt, w + "activity: a plan change says what it changed")
     check("Landlord's plan changed" in txt and "status: Payment due → Active" in txt and "1 agent paused" in txt and "reason: Paid by bank transfer" in txt, w + "activity: a hand-made plan change says who, what, how many agents and why")
     check("Photo space changed" in txt and "250 MB → 300 MB" in txt, w + "activity: a photo space change says from and to")
+    check("Price changed" in txt and "₦15,000 → ₦10,000" in txt, w + "activity: a price change says from and to")
     check("Reviewed by Barr. Ada Obi" in txt, w + "activity: a publication names the reviewer")
     shot("activity"); no_overflow("activity")
 

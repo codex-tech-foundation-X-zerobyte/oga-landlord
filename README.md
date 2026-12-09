@@ -39,7 +39,7 @@ The public waitlist was removed on 18 November 2026: the site now sends visitors
 
 What the page does (five tabs):
 - **Landlords:** counts, and a searchable list with each landlord's plan, status, units and agents. No tenant records or payments.
-- **Plans:** set each plan's unit and agent limits, the tenant portal, and paste its Paystack plan code (create the plan in Paystack first; a plan with no code cannot be bought). Prices are not editable here because a price must equal the Paystack plan's amount. Lowering a limit never cuts anyone off: it only stops new units and connections.
+- **Plans:** set each plan's price, unit and agent limits, the tenant portal, media limit and whether it is on sale. The price is read from here when a landlord pays — there is nothing to create in Paystack first, and a new price applies to new payments only (landlords who already paid keep the month they paid for). Lowering a limit never cuts anyone off: it only stops new units and connections.
 - **Agreements:** for each state, edit the draft, preview it, and publish it once a lawyer has reviewed it (you enter the lawyer's name). Publishing is refused while any `[LAWYER ...]` note is left or a detail name is unknown. A published template can never be edited: start a new version, or withdraw it.
 - **Activity:** a permanent record of everything changed from this page.
 - **Waitlist:** the earlier sign-ups.
@@ -166,14 +166,14 @@ No agreement text is shown to anyone until a lawyer has reviewed it and you have
 
 Billing needs three small server functions (`supabase/functions/`) because the Paystack secret key and webhook must never be in the browser. The rules for granting a plan are in the database (migration 0013, `billing_apply`) and are tested; the functions only check Paystack's signature, tidy the event and pass it on.
 
-1. In Paystack create a separate business for Oga Landlord and three plans with interval **monthly** and amounts exactly ₦7,500, ₦15,000 and ₦25,000 (they must equal `public.plans.price_kobo`). Do this in TEST mode first.
-2. Save each plan code in the admin page (Plans tab: paste the `PLN_...` code and save). A plan with no code cannot be bought.
+1. In Paystack create a separate business for Oga Landlord. Do this in TEST mode first. There are no plans to create in Paystack: the prices live in **Admin → Plans** (starter ₦7,500, growth ₦15,000, portfolio ₦25,000 a month), and Paystack is only told the amount at payment time.
+2. In the admin page (Plans tab) set each plan's price, limits and photo space. A plan that is switched off cannot be bought.
 3. Deploy: `supabase functions deploy paystack-checkout`, `supabase functions deploy paystack-manage`, and `supabase functions deploy paystack-webhook --no-verify-jwt` (Paystack cannot send a login token; the signature is the protection).
 4. Secrets: `supabase secrets set PAYSTACK_SECRET_KEY=sk_test_... SITE_URL=https://your-site` (no trailing slash; only that address may call the functions from a browser).
 5. In Paystack set the webhook URL to `https://<project-ref>.supabase.co/functions/v1/paystack-webhook`.
 6. Test with a Paystack test card, then check `select * from app.billing_events order by received_at desc;`. Every real event should show an outcome such as `activated` or `cancelled`; `rejected_...` or `unmatched` means an event did not look as expected and needs investigating before going live.
 
-A plan is granted only for a payment that matches a checkout the app created for that landlord (right reference, plan, amount and currency), never because a message says so. Changing plan while subscribed is not supported yet: cancel under **Manage billing**, then subscribe again. The free beta does not expire by itself.
+A plan is granted only for a payment that matches a checkout the app created for that landlord (right reference, plan, amount and currency), never because a message says so. Payments are one-time for one month: nothing renews automatically and no card is stored. Paying for another plan while a paid month is still running switches to the new plan as soon as the payment lands, so there is nothing to cancel. The free beta does not expire by itself.
 
 ## Changing a landlord's plan by hand (migration `0016`)
 **Admin → Landlords → Change plan** moves one landlord to another plan or status (for example when the free beta ends, or to give a month free).

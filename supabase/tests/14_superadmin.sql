@@ -33,7 +33,8 @@ begin
   -- ===== only a two-step admin may call anything =====
   calls := array[
     'select * from public.admin_plan_overview()',
-    $f$select * from public.admin_update_plan('beta', 'Beta', 50, 5, true, null, true)$f$,
+    $f$select * from public.admin_update_plan('beta', 'Beta', 50, 5, true, true)$f$,
+    $f$select public.admin_update_plan_price('starter', 800000)$f$,
     'select * from public.admin_summary()',
     'select * from public.admin_list_subscribers()',
     'select * from public.admin_list_templates()',
@@ -60,40 +61,45 @@ begin
   perform test.is(test.q(AD, $f$select 1 from public.admin_plan_overview() where out_code = 'beta' and out_subscribers >= 3$f$, 'aal2'), 1::bigint, 'it counts landlords on the plan');
 
   -- valid changes
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, 2, true, 'PLN_starter', true)$f$, 'aal2'), 'OK', 'an admin sets limits');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, 2, true, true)$f$, 'aal2'), 'OK', 'an admin sets limits');
   perform test.is((select max_units from public.plans where code = 'starter'), 12, 'the new unit limit is saved');
   perform test.is((select tenant_portal from public.plans where code = 'starter'), true, 'the portal setting is saved');
   perform test.is((select price_kobo from public.plans where code = 'starter'), 750000::bigint, 'the price is untouched');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('portfolio', 'Portfolio', null, null, true, 'PLN_portfoliocode1', true)$f$, 'aal2'), 'OK', 'null means unlimited');
-  perform test.is((select paystack_plan_code from public.plans where code = 'portfolio'), 'PLN_portfoliocode1', 'the Paystack plan code is saved');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('portfolio', 'Portfolio', null, null, true, true)$f$, 'aal2'), 'OK', 'null means unlimited');
   perform test.is((select max_units is null and max_agents is null from public.plans where code = 'portfolio'), true, 'unlimited is stored as null');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('portfolio', '  Portfolio  ', 100, 20, true, '  PLN_portfoliocode1 ', true)$f$, 'aal2'), 'OK', 'spaces around values are trimmed');
-  perform test.is((select name || '|' || paystack_plan_code from public.plans where code = 'portfolio'), 'Portfolio|PLN_portfoliocode1', 'trimmed values are what is stored');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('portfolio', '  Portfolio  ', 100, 20, true, true)$f$, 'aal2'), 'OK', 'spaces around values are trimmed');
+  perform test.is((select name from public.plans where code = 'portfolio'), 'Portfolio', 'the trimmed name is what is stored');
+
+  -- ===== the price is set from the admin page, and the backend reads it =====
+  perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', 800000)$f$, 'aal2'), 'OK', 'an admin sets the price');
+  perform test.is((select price_kobo from public.plans where code = 'starter'), 800000::bigint, 'the new price is saved');
+  perform test.is((select count(*) from public.admin_actions where action = 'plan_price_set' and target = 'starter' and detail ->> 'before_kobo' = '750000' and detail ->> 'after_kobo' = '800000'), 1::bigint, 'a price change is logged with what it was and what it became');
+  perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', 750000)$f$, 'aal2'), 'OK', 'the price is restored');
 
   -- refused changes
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('nope', 'X', 1, 1, true, null, true)$f$, 'aal2') like '%plan_unknown%', true, 'an unknown plan is refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', '', 12, 2, true, 'PLN_starter', true)$f$, 'aal2') like '%plan_name_invalid%', true, 'an empty name is refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', repeat('x', 41), 12, 2, true, 'PLN_starter', true)$f$, 'aal2') like '%plan_name_invalid%', true, 'a long name is refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 0, 2, true, 'PLN_starter', true)$f$, 'aal2') like '%plan_limit_invalid%', true, 'zero units is refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, -1, true, 'PLN_starter', true)$f$, 'aal2') like '%plan_limit_invalid%', true, 'negative agents are refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 1000000, 2, true, 'PLN_starter', true)$f$, 'aal2') like '%plan_limit_invalid%', true, 'an absurd unit limit is refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, 2, null, 'PLN_starter', true)$f$, 'aal2') like '%plan_limit_invalid%', true, 'a missing portal flag is refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, 2, true, 'starter-plan', true)$f$, 'aal2') like '%paystack_code_invalid%', true, 'a code that is not a Paystack plan code is refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, 2, true, 'PLN_x y', true)$f$, 'aal2') like '%paystack_code_invalid%', true, 'a code with a space is refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, 2, true, 'PLN_ab', true)$f$, 'aal2') like '%paystack_code_invalid%', true, 'a too-short code is refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('beta', 'Beta', 50, 5, true, 'PLN_betacode1', true)$f$, 'aal2') like '%free_plan_has_no_paystack%', true, 'the free plan cannot be given a Paystack plan');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('beta', 'Beta', 50, 5, true, null, false)$f$, 'aal2') like '%beta_must_stay_active%', true, 'the beta plan cannot be switched off');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('growth', 'Growth', 30, 5, true, 'PLN_starter', true)$f$, 'aal2') like '%paystack_code_in_use%', true, 'a Paystack code already used by another plan is refused');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, 2, true, null, true)$f$, 'aal2') like '%paystack_code_required%', true, 'an active plan cannot lose its Paystack code while on sale');
-  perform test.is((select paystack_plan_code from public.plans where code = 'starter'), 'PLN_starter', 'refused changes leave the plan alone');
-  perform test.is((select paystack_plan_code from public.plans where code = 'growth'), 'PLN_growth', 'including the plan that was nearly given a duplicate');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('nope', 'X', 1, 1, true, true)$f$, 'aal2') like '%plan_unknown%', true, 'an unknown plan is refused');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', '', 12, 2, true, true)$f$, 'aal2') like '%plan_name_invalid%', true, 'an empty name is refused');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', repeat('x', 41), 12, 2, true, true)$f$, 'aal2') like '%plan_name_invalid%', true, 'a long name is refused');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 0, 2, true, true)$f$, 'aal2') like '%plan_limit_invalid%', true, 'zero units is refused');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, -1, true, true)$f$, 'aal2') like '%plan_limit_invalid%', true, 'negative agents are refused');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 1000000, 2, true, true)$f$, 'aal2') like '%plan_limit_invalid%', true, 'an absurd unit limit is refused');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, 2, null, true)$f$, 'aal2') like '%plan_limit_invalid%', true, 'a missing portal flag is refused');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('beta', 'Beta', 50, 5, true, false)$f$, 'aal2') like '%beta_must_stay_active%', true, 'the beta plan cannot be switched off');
+  perform test.is(test.try(AD, $f$select public.admin_update_plan_price('nope', 800000)$f$, 'aal2') like '%plan_unknown%', true, 'an unknown plan has no price to set');
+  perform test.is(test.try(AD, $f$select public.admin_update_plan_price('beta', 500000)$f$, 'aal2') like '%free_plan_no_price%', true, 'the free plan has no price to set');
+  perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', 0)$f$, 'aal2') like '%plan_price_invalid%', true, 'a free price is refused');
+  perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', 5000)$f$, 'aal2') like '%plan_price_invalid%', true, 'a price below Paystack''s minimum is refused');
+  perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', null)$f$, 'aal2') like '%plan_price_invalid%', true, 'a missing price is refused');
+  perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', 1000000001)$f$, 'aal2') like '%plan_price_invalid%', true, 'an absurd price is refused');
+  perform test.is((select price_kobo from public.plans where code = 'starter'), 750000::bigint, 'refused changes leave the price alone');
+  perform test.is((select price_kobo from public.plans where code = 'growth'), 1500000::bigint, 'and the other plans too');
 
   -- lowering a limit reports who is over it and changes nobody's access
-  perform test.is(test.q(AD, $f$select 1 from public.admin_update_plan('beta', 'Beta', 2, 0, true, null, true) where out_over_units >= 1 and out_over_agents >= 1$f$, 'aal2'), 1::bigint, 'lowering a limit reports landlords now over it');
+  perform test.is(test.q(AD, $f$select 1 from public.admin_update_plan('beta', 'Beta', 2, 0, true, true) where out_over_units >= 1 and out_over_agents >= 1$f$, 'aal2'), 1::bigint, 'lowering a limit reports landlords now over it');
   perform test.is((select count(*) from public.agent_assignments where owner_id = L1 and status = 'active'), 1::bigint, 'nobody is paused by the change');
   perform test.is((select count(*) from public.units where owner_id = L1), 3::bigint, 'no unit is touched');
   perform test.is(test.try(L1, $f$insert into public.units (owner_id, property_id, label, rent_kobo, rent_cycle) values ('2c200000-0000-0000-0000-0000000000a2', '2c500000-0000-0000-0000-0000000000b1', 'D', 1, 'annual')$f$) like '%unit_limit_reached%', true, 'the lower limit does stop NEW units');
-  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('beta', 'Beta', 50, 5, true, null, true)$f$, 'aal2'), 'OK', 'the limit is restored');
+  perform test.is(test.try(AD, $f$select * from public.admin_update_plan('beta', 'Beta', 50, 5, true, true)$f$, 'aal2'), 'OK', 'the limit is restored');
 
   -- ===== the landlord list =====
   perform test.is(test.q(AD, $f$select 1 from public.admin_summary() where out_landlords >= 3 and out_agents >= 1 and out_past_due >= 1$f$, 'aal2'), 1::bigint, 'the summary counts people and subscriptions');
@@ -188,7 +194,7 @@ begin
   perform test.is((select count(*) from public.admin_actions where detail::text like '%Tenancy Agreement is made%'), 0::bigint, 'the log never holds the text of a template');
   perform test.is((select count(*) from public.admin_actions where admin_id = AD), (select count(*) from public.admin_actions where admin_id is not null), 'every entry names the admin');
   select count(*) into before_n from public.admin_actions;
-  perform test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 0, 2, true, 'PLN_starter', true)$f$, 'aal2');
+  perform test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 0, 2, true, true)$f$, 'aal2');
   perform test.is((select count(*) from public.admin_actions), before_n, 'a refused change is not logged as done');
 end $$;
 

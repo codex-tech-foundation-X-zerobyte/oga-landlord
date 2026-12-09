@@ -30,7 +30,7 @@ Use **test mode** for Paystack throughout, and switch to live only in step 9.
 ```bash
 npx supabase login
 npx supabase link --project-ref REF
-npx supabase db push          # applies migrations 0001 to 0018
+npx supabase db push          # applies migrations 0001 to 0019
 ```
 
 Then open the project's **SQL editor**, paste the whole of `supabase/seed/agreement_draft.sql`, and run it (it is not part of `db push`).
@@ -41,7 +41,7 @@ Then open the project's **SQL editor**, paste the whole of `supabase/seed/agreem
 select count(*) from public.states;                         -- 37
 select count(*) from public.agreement_templates;            -- 37, every one a draft
 select count(*) from public.agreement_templates where lawyer_reviewed_at is not null;   -- 0
-select code, price_kobo, paystack_plan_code, max_units, max_agents, media_mb from public.plans order by price_kobo;   -- 4 plans, no Paystack codes yet, media_mb 250 each
+select code, price_kobo, max_units, max_agents, media_mb from public.plans order by price_kobo;   -- 4 plans (beta ₦0, starter ₦7,500, growth ₦15,000, portfolio ₦25,000), media_mb 250 each
 select id, public, file_size_limit from storage.buckets where id = 'property-media';     -- one row: false, 41943040
 select policyname from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'property_media_%';   -- 3 rows
 ```
@@ -113,20 +113,18 @@ Landlords cannot create an agreement for a state until a lawyer-reviewed templat
 
 ## 7. Payments, in Paystack test mode
 
-1. In Paystack (test mode) create three monthly plans: **₦7,500**, **₦15,000** and **₦25,000** (the amounts must equal the prices in the database exactly).
-2. Deploy the three functions and set the secrets (no trailing slash on `SITE`):
+1. Deploy the three functions and set the secrets (no trailing slash on `SITE`):
    ```bash
    npx supabase functions deploy paystack-checkout
    npx supabase functions deploy paystack-manage
    npx supabase functions deploy paystack-webhook --no-verify-jwt
    npx supabase secrets set PAYSTACK_SECRET_KEY=sk_test_... SITE_URL=SITE
    ```
-3. In Paystack set the webhook URL to `https://REF.supabase.co/functions/v1/paystack-webhook`.
-4. In **Admin → Plans** paste each plan's `PLN_...` code and save. A plan without a code cannot be bought. While you are there, set each plan's real
-   unit and agent limits and its **Photo and video space (MB per landlord)** (it starts at 250 for every plan).
-5. As a test landlord choose a plan and pay with one of Paystack's test cards (see Paystack's documentation for current test card numbers).
+2. In Paystack set the webhook URL to `https://REF.supabase.co/functions/v1/paystack-webhook`.
+3. In **Admin → Plans** set each plan's price, unit and agent limits and its **Photo and video space (MB per landlord)** (it starts at 250 for every plan). The price is read from here when a landlord pays — there is nothing to create in Paystack first, and a new price applies to new payments only.
+4. As a test landlord choose a plan and pay with one of Paystack's test cards (see Paystack's documentation for current test card numbers).
 
-**Check:** after paying, the landlord's plan shows as active with a renewal date; the Landlords tab shows "Active"; cancelling at the end of the period is possible; `smoke-live` now shows the three payment functions as refusing strangers and not allowing other websites.
+**Check:** after paying, the landlord's plan shows as active until a date about one month out, and paying again extends it; the Landlords tab shows "Active"; `smoke-live` now shows the three payment functions as refusing strangers and not allowing other websites.
 
 ## 8. The dress rehearsal (about 45 minutes, three real email addresses)
 
@@ -159,7 +157,7 @@ Use three addresses you control (for example `you+landlord@...`, `you+agent@...`
 
 - [ ] **Backups.** The free Supabase plan does not keep daily backups. Move to a paid plan, or at least export the database on a schedule, before you hold anyone's real rent records.
 - [ ] **Space.** The free plan holds 1 GB in total (database and photos together). Each landlord's photo and video space comes from their plan (Admin → Plans, 250 MB to begin with); watch the total (`select sum(size_bytes) from public.property_media;`) and lower a plan's space if you need to. Lowering never deletes anything: it only stops that plan's landlords adding more.
-- [ ] **Paystack live.** Create the three plans in live mode, put the live codes in **Admin → Plans**, then `npx supabase secrets set PAYSTACK_SECRET_KEY=sk_live_...` and point the **live** webhook to the same function URL. Make one real small subscription yourself and refund it.
+- [ ] **Paystack live.** There are no plans to create in Paystack: the prices live in **Admin → Plans**. Switch the secret key to live (`npx supabase secrets set PAYSTACK_SECRET_KEY=sk_live_...`) and point the **live** webhook to the same function URL. Make one real small subscription yourself and refund it.
 - [ ] **Legal.** A lawyer has reviewed the privacy notice and every state's agreement wording you intend to offer.
 - [ ] **Clean out the test data**: the rehearsal users (Authentication → Users), and the test agreement template (publish a real one or withdraw it).
 - [ ] **A way to reach you**: a WhatsApp number or email shown on the site that you will actually answer.
@@ -200,4 +198,4 @@ Also look at the Supabase logs for repeated errors, and the Landlords tab for pe
 2. Which email-sending service will send the sign-up emails?
 3. Which lawyer will review the agreement wording, and for which states first?
 4. Which domain and host will the site use?
-5. When does the free beta end, and how will beta landlords be moved onto a paid plan? (The tool exists: **Admin → Landlords → Change plan**, one landlord at a time, with a reason that goes in the activity log. It does not charge anyone and does not email anyone, so tell the landlord first. A landlord who has paid through Paystack cannot be changed this way; they cancel under Manage billing first.)
+5. When does the free beta end, and how will beta landlords be moved onto a paid plan? (The tool exists: **Admin → Landlords → Change plan**, one landlord at a time, with a reason that goes in the activity log. It does not charge anyone and does not email anyone, so tell the landlord first. A landlord with a live Paystack subscription linked cannot be changed this way; they cancel under Manage billing first. A landlord who only paid once can be changed, since nothing renews.)

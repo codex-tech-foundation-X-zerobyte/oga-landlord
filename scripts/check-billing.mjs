@@ -31,7 +31,7 @@ ok("the subscription is described in plain words for every state", () => {
   assert.equal(b.subscriptionState(null, null).tone, "neutral");
   assert.equal(b.subscriptionState(sub({ plan_code: "beta", status: "trialing", paystack_subscription_code: null }), plan({ name: "Beta" })).headline, "Free beta");
   const active = b.subscriptionState(sub(), plan());
-  assert.deepEqual([active.headline, active.tone, active.detail], ["Growth · active", "good", "Renews on 12 Feb 2027."]);
+  assert.deepEqual([active.headline, active.tone, active.detail], ["Growth · active", "good", "Paid until 12 Feb 2027. Nothing renews automatically."]);
   const ending = b.subscriptionState(sub({ cancels_at_period_end: true }), plan());
   assert.deepEqual([ending.headline, ending.tone], ["Growth · ends 12 Feb 2027", "warn"]);
   assert.match(ending.detail, /won’t be charged again/);

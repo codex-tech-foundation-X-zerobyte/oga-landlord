@@ -1,7 +1,7 @@
 // Pure helpers for the Billing page. No network, no React.
 import { formatDate, formatNaira } from "./format";
 
-export interface PlanRow { code: string; name: string; price_kobo: number; max_units: number | null; max_agents: number | null; tenant_portal: boolean; active: boolean }
+export interface PlanRow { code: string; name: string; price_kobo: number; max_units: number | null; max_agents: number | null; tenant_portal: boolean; media_mb: number; active: boolean }
 export interface SubRow {
   plan_code: string; status: "trialing" | "active" | "past_due" | "cancelled"; current_period_end: string | null;
   paystack_subscription_code: string | null; cancels_at_period_end: boolean;
@@ -39,7 +39,7 @@ export function subscriptionState(sub: SubRow | null, plan: PlanRow | null): Sta
     case "active":
       return sub.cancels_at_period_end
         ? { headline: `${name} · ends ${until || "soon"}`, detail: "You won’t be charged again. Everything stays available until then.", tone: "warn" }
-        : { headline: `${name} · active`, detail: until ? `Renews on ${until}.` : "Your subscription is active.", tone: "good" };
+        : { headline: `${name} · active`, detail: until ? `Paid until ${until}. Nothing renews automatically.` : "Your subscription is active.", tone: "good" };
     case "past_due":
       return { headline: `${name} · payment didn’t go through`, detail: "Please update your card with Manage billing. Everything keeps working while you sort it out.", tone: "warn" };
     case "cancelled":
@@ -90,7 +90,7 @@ export function isPaystackUrl(u: unknown): u is string {
 }
 
 const CHECKOUT_MESSAGE: Record<string, string> = {
-  already_subscribed: "You already have a subscription. Use Manage billing to change your card or cancel it.",
+  already_subscribed: "You already paid for this period. Please wait a little before paying again.",
   plan_unavailable: "That plan isn’t available right now. Please choose another or try again later.",
   rate_limited: "Too many attempts. Please wait a little and try again.",
   not_allowed: "Only the landlord can manage billing.",

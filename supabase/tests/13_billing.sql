@@ -11,9 +11,12 @@ insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
  ('1f800000-0000-0000-0000-0000000000a8', 'owner.four@example.test', '{}', '{"role":"landlord","full_name":"Bill Four"}'),
  ('1f900000-0000-0000-0000-0000000000a9', 'owner.five@example.test', '{}', '{"role":"landlord","full_name":"Bill Five"}');
 
+-- The codes below are only here so the webhook's plan-name guard can be
+-- exercised (a payment naming the wrong plan is refused). Checkout itself
+-- needs no Paystack plan: the price comes from the plans table.
 update public.plans set paystack_plan_code = 'PLN_starter' where code = 'starter';
 update public.plans set paystack_plan_code = 'PLN_growth' where code = 'growth';
--- 'portfolio' deliberately has no Paystack plan yet, and 'beta' is free
+-- 'portfolio' deliberately has no Paystack plan code, and 'beta' is free
 
 insert into public.agent_assignments (owner_id, agent_id, can_manage_tenants) values
  ('1f100000-0000-0000-0000-0000000000a1', '1f400000-0000-0000-0000-0000000000a4', true),
@@ -37,15 +40,15 @@ begin
   -- ===== starting a checkout =====
   perform test.is(test.try(O1, $f$select * from public.billing_create_checkout('beta')$f$) like '%plan_unavailable%', true, 'the free beta plan cannot be bought');
   perform test.is(test.try(O1, $f$select * from public.billing_create_checkout('nonsense')$f$) like '%plan_unavailable%', true, 'an unknown plan cannot be bought');
-  perform test.is(test.try(O1, $f$select * from public.billing_create_checkout('portfolio')$f$) like '%plan_unavailable%', true, 'a plan with no Paystack plan yet cannot be bought');
+  perform test.is(test.val(O1, $f$select out_amount_kobo::text from public.billing_create_checkout('portfolio')$f$), '2500000', 'a plan with no Paystack plan code can still be bought, at the price in the plans table');
   perform test.fails(test.try(AGA, $f$select * from public.billing_create_checkout('growth')$f$), 'an agent starts a checkout');
   perform test.fails(test.try(PL, $f$select * from public.billing_create_checkout('growth')$f$), 'a plain account starts a checkout');
   ref1 := test.val(O1, $f$select out_reference from public.billing_create_checkout('growth')$f$);
   perform test.is(ref1 like 'ol_%' and length(ref1) = 35, true, 'a checkout gets an unguessable reference');
   perform test.is((select email from public.billing_checkouts where reference = ref1), 'owner.one@example.test', 'the email comes from the account, in lower case');
   perform test.is((select amount_kobo from public.billing_checkouts where reference = ref1), 1500000::bigint, 'the amount comes from the plan');
-  perform test.is(test.val(O1, $f$select out_paystack_plan_code from public.billing_create_checkout('starter')$f$), 'PLN_starter', 'the Paystack plan code is returned for the server function');
-  perform test.is(test.q(O1, 'select 1 from public.billing_checkouts'), 2::bigint, 'the landlord sees their own checkouts');
+  perform test.is(test.val(O1, $f$select out_amount_kobo::text from public.billing_create_checkout('starter')$f$), '750000', 'the checkout amount comes from the plan, and no Paystack plan code is returned');
+  perform test.is(test.q(O1, 'select 1 from public.billing_checkouts'), 3::bigint, 'the landlord sees their own checkouts');
   perform test.is(test.q(O2, 'select 1 from public.billing_checkouts'), 0::bigint, 'another landlord sees none');
   perform test.fails(test.try(O1, format($f$insert into public.billing_checkouts (reference, owner_id, plan_code, amount_kobo, email) values ('ol_handmade_x', %L, 'growth', 1, 'a@b.c')$f$, O1)), 'a landlord writes a checkout by hand');
   perform test.fails(test.try(O1, format($f$update public.billing_checkouts set status = 'paid' where reference = %L$f$, ref1)), 'a landlord marks a checkout paid');

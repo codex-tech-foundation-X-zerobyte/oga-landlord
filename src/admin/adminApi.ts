@@ -37,10 +37,8 @@ const KNOWN: Record<string, string> = {
   plan_unknown: "That plan doesn’t exist.",
   plan_name_invalid: "The plan name must be between 1 and 40 characters.",
   plan_limit_invalid: "Limits must be whole numbers: at least 1 unit, and 0 or more agents. Leave a box empty for unlimited.",
-  paystack_code_invalid: "A Paystack plan code looks like PLN_ followed by letters and numbers. Copy it from your Paystack dashboard.",
-  paystack_code_in_use: "Another plan already uses that Paystack plan code.",
-  paystack_code_required: "This plan is on sale, so it needs its Paystack plan code. Switch the plan off first if you want to remove the code.",
-  free_plan_has_no_paystack: "The free plan is never sold, so it has no Paystack plan.",
+  plan_price_invalid: "The price must be a whole number of naira from ₦100 to ₦10,000,000.",
+  free_plan_no_price: "The free plan is never sold, so it has no price to set.",
   beta_must_stay_active: "The beta plan is where every new landlord starts, so it can’t be switched off.",
   template_unknown: "That template doesn’t exist.",
   template_is_final: "A published or withdrawn template can’t be changed. Start a new version instead.",
@@ -96,12 +94,12 @@ export function templateNextStep(t: TemplateSummary): string {
 }
 
 const ACTION_WORDS: Record<string, string> = {
-  plan_updated: "Plan changed", plan_media_set: "Photo space changed", subscription_set: "Landlord's plan changed", template_saved: "Draft saved", template_version_started: "New version started",
+  plan_updated: "Plan changed", plan_price_set: "Price changed", plan_media_set: "Photo space changed", subscription_set: "Landlord's plan changed", template_saved: "Draft saved", template_version_started: "New version started",
   template_published: "Template published", template_withdrawn: "Template withdrawn",
 };
 export const actionWord = (a: string) => ACTION_WORDS[a] ?? a;
 
-const FIELD_WORDS: Record<string, string> = { name: "name", max_units: "unit limit", max_agents: "agent limit", tenant_portal: "tenant portal", paystack_plan_code: "Paystack plan", active: "on sale" };
+const FIELD_WORDS: Record<string, string> = { name: "name", max_units: "unit limit", max_agents: "agent limit", tenant_portal: "tenant portal", active: "on sale" };
 const show = (v: unknown) => (v === null || v === undefined ? "unlimited/none" : v === true ? "yes" : v === false ? "no" : String(v));
 
 /** A short plain description of what an action changed, built from the log's detail. */
@@ -111,6 +109,7 @@ export function describeAction(action: string, detail: Record<string, unknown>):
     const parts = Object.keys(FIELD_WORDS).filter((k) => b[k] !== a[k]).map((k) => `${FIELD_WORDS[k]}: ${show(b[k])} → ${show(a[k])}`);
     return parts.length ? parts.join("; ") : "No change";
   }
+  if (action === "plan_price_set") return `${naira(Number(detail.before_kobo ?? 0))} → ${naira(Number(detail.after_kobo ?? 0))}`;
   if (action === "plan_media_set") return `${show(detail.before_mb)} MB → ${show(detail.after_mb)} MB`;
   if (action === "subscription_set") {
     const b = (detail.before ?? {}) as Record<string, unknown>, a = (detail.after ?? {}) as Record<string, unknown>;
@@ -170,4 +169,13 @@ export function parseMediaMb(text: string): number | undefined {
   if (!/^\d{1,5}$/.test(t)) return undefined;
   const n = Number(t);
   return n >= 50 && n <= 20000 ? n : undefined;
+}
+
+/** A plan price typed in naira, as kobo for the database. Whole naira only, from ₦100 (the least Paystack takes for a
+    naira payment) to ₦10,000,000 (a guard against a mistyped extra zero). Returns undefined when the text is not valid. */
+export function parsePriceNaira(text: string): number | undefined {
+  const t = text.trim();
+  if (!/^\d{1,8}$/.test(t)) return undefined;
+  const n = Number(t);
+  return n >= 100 && n <= 10000000 ? n * 100 : undefined;
 }

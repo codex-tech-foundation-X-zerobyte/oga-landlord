@@ -138,7 +138,7 @@ t("webhook: signed junk, oversized bodies and missing settings", async () => {
 
 const post = (h: Handler, body: unknown, headers: Record<string, string> = { Authorization: "Bearer user-jwt", Origin: SITE }) =>
   h(new Request("https://x.test/fn", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", ...headers } }));
-const ROW = { out_reference: "ol_ref00001", out_email: "o@x.test", out_amount_kobo: 1500000, out_paystack_plan_code: "PLN_growth" };
+const ROW = { out_reference: "ol_ref00001", out_email: "o@x.test", out_amount_kobo: 1500000 };
 
 t("checkout: browsers from the app may call it, others get no permission", async () => {
   reset();
@@ -181,7 +181,7 @@ t("checkout: a good request asks Paystack for a page with the right details and 
   const p = calls.find((c) => c.url.includes("api.paystack.co/transaction/initialize"));
   assert(p);
   assertEquals(p.headers.get("authorization"), `Bearer ${SECRET}`);
-  assertEquals(JSON.parse(p.body), { email: "o@x.test", amount: 1500000, currency: "NGN", plan: "PLN_growth", reference: "ol_ref00001", callback_url: `${SITE}/app/billing`, metadata: { checkout_reference: "ol_ref00001" } });
+  assertEquals(JSON.parse(p.body), { email: "o@x.test", amount: 1500000, currency: "NGN", reference: "ol_ref00001", callback_url: `${SITE}/app/billing`, metadata: { checkout_reference: "ol_ref00001" } });
   assertEquals(rpcCalls().map((c) => c.url.split("/").pop()), ["billing_create_checkout"]);
 });
 t("checkout: a bad address from Paystack, or no answer at all, closes the checkout and tells the user nothing technical", async () => {
