@@ -1,0 +1,286 @@
+"""Drive the /admin page in a real browser against a mocked backend, and save screenshots.
+usage:   python3 scripts/design-preview/adminshots.py [prefix]
+needs:   pip install playwright && playwright install chromium
+env:     REBUILD=0 reuses the last mock build, SHOTS=<folder> where PNGs go (default /tmp/oga-shots).
+The mock keeps its data in memory, so saving, publishing and withdrawing really change what the next screen shows.
+It checks the main flows and exits non-zero if any check fails. Nothing is sent anywhere."""
+import base64, datetime, json, os, re, signal, subprocess, sys, time, urllib.parse, urllib.request
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+PROJ = str(Path(__file__).resolve().parents[2])
+OUT = os.environ.get("MOCK_DIST", "/tmp/oga-dist-mock")
+SHOTS = os.environ.get("SHOTS", "/tmp/oga-shots"); os.makedirs(SHOTS, exist_ok=True)
+PREFIX = sys.argv[1] if len(sys.argv) > 1 else "admin"
+env = dict(os.environ, VITE_SUPABASE_URL="https://mock.supabase.co", VITE_SUPABASE_ANON_KEY="anon", VITE_TURNSTILE_SITE_KEY="x")
+if os.environ.get("REBUILD", "1") == "1":
+    subprocess.run(["npx", "vite", "build", "--outDir", OUT, "--emptyOutDir"], cwd=PROJ, env=env, check=True, capture_output=True)
+
+UID = "22222222-2222-2222-2222-222222222222"
+NOW = datetime.datetime.now(datetime.timezone.utc)
+iso = lambda days=0: (NOW + datetime.timedelta(days=days)).isoformat()
+
+# ---------- mock data ----------
+KNOWN = "agreement_date landlord_name tenant_name tenant_phone property_name property_address unit_label state annual_rent annual_rent_words payment_frequency start_date end_date caution_amount caution_amount_words landlord_address tenant_address".split()
+REQUIRED = "landlord_name tenant_name property_address annual_rent start_date end_date".split()
+GOOD = "# 1. PARTIES\n\n{{landlord_name}} of {{landlord_address}} and {{tenant_name}}.\n\n# 2. PREMISES\n\n{{unit_label}} at {{property_address}}, {{state}} State.\n\n# 3. RENT\n\n{{annual_rent}} ({{annual_rent_words}}) a year from {{start_date}} to {{end_date}}."
+NOTED = GOOD + "\n\n# 4. NOTICE\n\n[LAWYER TO CONFIRM: notice periods.]"
+
+def problems(body):
+    names = re.findall(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}", body)
+    return (len(re.findall(r"\[\s*(?:LAWYER|TODO)", body, re.I)), sorted({n for n in names if n not in KNOWN}), sorted(r for r in REQUIRED if r not in names))
+
+def tpl(state, version, body, title="Tenancy Agreement", reviewed=None, by=None, withdrawn=None, why=None):
+    return dict(state=state, version=version, title=title, body=body, lawyer_reviewed_at=reviewed, reviewed_by=by, withdrawn_at=withdrawn, withdrawn_reason=why, updated_at=iso(-3))
+
+TEMPLATES = [
+    tpl("Enugu", 1, NOTED), tpl("Kogi", 1, GOOD),
+    tpl("Lagos", 1, GOOD, reviewed=iso(-20), by="Barr. Ada Obi, Obi & Co"),
+    tpl("Anambra", 1, GOOD, reviewed=iso(-40), by="Barr. Ada Obi, Obi & Co"), tpl("Anambra", 2, GOOD + "\n\n# 4. NOTICE\n\nThree months."),
+    tpl("Ebonyi", 1, GOOD, reviewed=iso(-60), by="Barr. Kemi Ade", withdrawn=iso(-5), why="Clause 4 was wrong for this state"),
+]
+for st in ["Abia", "Adamawa", "Imo", "Kano"]: TEMPLATES.append(tpl(st, 1, NOTED))
+
+PLANS = [
+    dict(code="beta", name="Free beta", price_kobo=0, max_units=50, max_agents=5, tenant_portal=True, paystack_plan_code=None, active=True),
+    dict(code="starter", name="Starter", price_kobo=750000, max_units=10, max_agents=1, tenant_portal=False, paystack_plan_code="PLN_starter1", active=True),
+    dict(code="growth", name="Growth", price_kobo=1500000, max_units=30, max_agents=5, tenant_portal=True, paystack_plan_code=None, active=True),
+    dict(code="portfolio", name="Portfolio", price_kobo=2500000, max_units=None, max_agents=None, tenant_portal=True, paystack_plan_code=None, active=True),
+]
+SUBS = [
+    ("Adaeze Okafor", "+2348031110001", "beta", "trialing", 3, 1, False), ("Bode Adeyemi", "+2348031110002", "starter", "active", 8, 1, False),
+    ("Chinedu Okeke", "+2348031110003", "starter", "past_due", 14, 2, False), ("Dupe Alabi", None, "growth", "active", 22, 3, True),
+    ("Emeka Eze", "+2348031110005", "beta", "cancelled", 0, 0, False),
+] + [(f"Landlord {i:02d} Test", f"+23480311200{i:02d}", "beta", "trialing", i % 7, i % 3, False) for i in range(1, 58)]
+ACTIONS = []
+def log(action, target, detail):
+    ACTIONS.insert(0, dict(id=len(ACTIONS) + 1, action=action, target=target, detail=detail, created_at=iso(0)))
+
+def status_of(t): return "withdrawn" if t["withdrawn_at"] else "published" if t["lawyer_reviewed_at"] else "draft"
+
+def overview():
+    rows = []
+    for p in PLANS:
+        subs = [s for s in SUBS if s[2] == p["code"] and s[3] in ("trialing", "active", "past_due")]
+        rows.append(dict(out_code=p["code"], out_name=p["name"], out_price_kobo=p["price_kobo"], out_max_units=p["max_units"], out_max_agents=p["max_agents"],
+                         out_tenant_portal=p["tenant_portal"], out_paystack_plan_code=p["paystack_plan_code"], out_active=p["active"], out_subscribers=len(subs),
+                         out_over_units=len([s for s in subs if p["max_units"] is not None and s[4] > p["max_units"]]),
+                         out_over_agents=len([s for s in subs if p["max_agents"] is not None and s[5] > p["max_agents"]])))
+    return rows
+
+def rpc(name, a):
+    if name == "is_admin": return True
+    if name == "admin_summary":
+        c = lambda st: len([s for s in SUBS if s[3] == st])
+        return [dict(out_landlords=len(SUBS), out_agents=9, out_tenants=140, out_trialing=c("trialing"), out_active=c("active"), out_past_due=c("past_due"), out_cancelled=c("cancelled"), out_paying=2)]
+    if name == "admin_plan_overview": return overview()
+    if name == "admin_update_plan":
+        p = next(x for x in PLANS if x["code"] == a["p_code"])
+        if a["p_paystack_plan_code"] and not re.match(r"^PLN_[A-Za-z0-9]{6,40}$", a["p_paystack_plan_code"]): return ("err", "paystack_code_invalid")
+        before = {k: p[k] for k in ("name", "max_units", "max_agents", "tenant_portal", "paystack_plan_code", "active")}
+        p.update(name=a["p_name"], max_units=a["p_max_units"], max_agents=a["p_max_agents"], tenant_portal=a["p_tenant_portal"], paystack_plan_code=a["p_paystack_plan_code"], active=a["p_active"])
+        after = {k: p[k] for k in before}
+        log("plan_updated", p["code"], dict(before=before, after=after))
+        o = next(r for r in overview() if r["out_code"] == p["code"])
+        return [dict(out_over_units=o["out_over_units"], out_over_agents=o["out_over_agents"])]
+    if name == "admin_list_subscribers":
+        s = (a.get("p_search") or "").lower()
+        rows = [x for x in SUBS if (not a.get("p_status") or x[3] == a["p_status"]) and (not a.get("p_plan") or x[2] == a["p_plan"]) and (not s or s in x[0].lower() or s in (x[1] or ""))]
+        out = [dict(out_owner_id=f"00000000-0000-0000-0000-{i:012d}", out_full_name=x[0], out_phone=x[1], out_plan_code=x[2], out_status=x[3], out_current_period_end=iso(20) if x[3] == "active" else None,
+                    out_cancels_at_period_end=x[6], out_paystack_linked=x[3] == "active", out_units=x[4], out_agents=x[5], out_joined=iso(-i), out_total=len(rows)) for i, x in enumerate(rows)]
+        o = a.get("p_offset") or 0
+        return out[o:o + (a.get("p_limit") or 50)]
+    if name == "admin_list_templates":
+        out = []
+        for t in sorted(TEMPLATES, key=lambda t: (t["state"], -t["version"])):
+            n, u, m = problems(t["body"])
+            out.append(dict(out_state=t["state"], out_version=t["version"], out_title=t["title"], out_status=status_of(t), out_reviewed_at=t["lawyer_reviewed_at"], out_reviewed_by=t["reviewed_by"],
+                            out_withdrawn_at=t["withdrawn_at"], out_withdrawn_reason=t["withdrawn_reason"], out_notes=n, out_unknown=u, out_missing=m, out_chars=len(t["body"]), out_updated_at=t["updated_at"]))
+        return out
+    f = lambda: next((t for t in TEMPLATES if t["state"] == a.get("p_state") and t["version"] == a.get("p_version")), None)
+    if name == "admin_get_template": return [f()] if f() else []
+    if name == "admin_save_template":
+        t = f()
+        if status_of(t) != "draft": return ("err", "template_is_final")
+        t.update(title=a["p_title"], body=a["p_body"]); log("template_saved", f"{t['state']} v{t['version']}", dict(chars=len(a["p_body"]))); return None
+    if name == "admin_publish_template":
+        t = f(); n, u, m = problems(t["body"])
+        if status_of(t) != "draft": return ("err", "template_is_final")
+        if n: return ("err", "template_has_notes")
+        if u: return ("err", "template_unknown_details")
+        if m: return ("err", "template_missing_details")
+        t.update(lawyer_reviewed_at=iso(0), reviewed_by=a["p_reviewed_by"]); log("template_published", f"{t['state']} v{t['version']}", dict(reviewed_by=a["p_reviewed_by"])); return None
+    if name == "admin_withdraw_template":
+        t = f()
+        if status_of(t) != "published": return ("err", "template_not_published")
+        t.update(withdrawn_at=iso(0), withdrawn_reason=a["p_reason"]); log("template_withdrawn", f"{t['state']} v{t['version']}", dict(reason=a["p_reason"])); return None
+    if name == "admin_new_template_version":
+        last = max((t for t in TEMPLATES if t["state"] == a["p_state"]), key=lambda t: t["version"])
+        if any(not t["lawyer_reviewed_at"] for t in TEMPLATES if t["state"] == a["p_state"]): return ("err", "draft_exists")
+        TEMPLATES.append(tpl(a["p_state"], last["version"] + 1, last["body"], last["title"])); log("template_version_started", f"{a['p_state']} v{last['version'] + 1}", dict(copied_from=last["version"])); return last["version"] + 1
+    return None
+
+def handle(route, request):
+    url = urllib.parse.urlparse(request.url); q = urllib.parse.parse_qs(url.query)
+    hdr = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "access-control-expose-headers": "content-range"}
+    if request.method == "OPTIONS": return route.fulfill(status=204, headers=hdr)
+    p = url.path
+    if p.startswith("/auth/v1/"): return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps({"id": UID, "email": "admin@example.com", "aud": "authenticated"}))
+    if p.startswith("/rest/v1/rpc/"):
+        body = request.post_data_json or {}
+        res = rpc(p.split("/")[-1], body)
+        if isinstance(res, tuple): return route.fulfill(status=400, headers=hdr, content_type="application/json", body=json.dumps({"code": "P0001", "message": res[1]}))
+        return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps(res))
+    if p == "/rest/v1/admin_actions":
+        rows = ACTIONS[: int(q.get("limit", ["200"])[0])]
+        return route.fulfill(status=200, headers={**hdr, "content-range": f"0-{max(len(rows) - 1, 0)}/{len(rows)}"}, content_type="application/json", body=json.dumps(rows))
+    if p == "/rest/v1/waitlist":
+        rows = [dict(id="w1", name="Old Signup", phone="+2348000000001", email="old@example.com", role="landlord", created_at=iso(-90), contacted_at=None)]
+        return route.fulfill(status=200, headers={**hdr, "content-range": "0-0/1"}, content_type="application/json", body=json.dumps(rows))
+    route.fulfill(status=404, headers=hdr, body="")
+
+def jwt():
+    b = lambda o: base64.urlsafe_b64encode(json.dumps(o).encode()).rstrip(b"=").decode()
+    return f"{b({'alg': 'HS256', 'typ': 'JWT'})}.{b({'sub': UID, 'role': 'authenticated', 'aal': 'aal2', 'amr': [{'method': 'totp', 'timestamp': 1}], 'exp': 4102444800})}.sig"
+SESSION = {"access_token": jwt(), "refresh_token": "r", "token_type": "bearer", "expires_in": 3600, "expires_at": 4102444800,
+           "user": {"id": UID, "aud": "authenticated", "role": "authenticated", "email": "admin@example.com", "app_metadata": {}, "user_metadata": {}, "created_at": "2026-01-01T00:00:00Z"}}
+
+FAILS = []
+def check(cond, label):
+    print(("ok   " if cond else "FAIL ") + label)
+    if not cond: FAILS.append(label)
+
+def run(pw, width):
+    b = pw.chromium.launch()
+    ctx = b.new_context(viewport={"width": width, "height": 860 if width > 600 else 844})
+    ctx.add_init_script("sessionStorage.setItem('ol-admin-auth', %s);" % json.dumps(json.dumps(SESSION)))
+    ctx.route("https://mock.supabase.co/**", handle)
+    pg = ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
+    pg.on("dialog", lambda d: d.accept())
+    shot = lambda n: pg.screenshot(path=f"{SHOTS}/{PREFIX}_{n}_{width}.png", full_page=True)
+    tab = lambda name: (pg.get_by_role("tab", name=name, exact=True).click(), pg.wait_for_timeout(500))
+    w = f"@{width} "
+    def no_overflow(where): check(pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), w + f"{where}: the page never scrolls sideways")
+
+    pg.goto("http://127.0.0.1:4175/admin", wait_until="networkidle"); pg.wait_for_timeout(800)
+    check(pg.get_by_role("tab", name="Landlords", exact=True).is_visible(), w + "an admin with two-step sign-in lands on the tabs")
+
+    # --- landlords
+    check(pg.locator(".stat").count() == 7, w + "landlords: seven counts")
+    check(pg.locator("tbody tr").count() == 50, w + "landlords: first page has 50 rows")
+    check("1–50 of 62" in pg.locator(".adm-pager").inner_text(), w + "landlords: pager says 1–50 of 62")
+    pg.get_by_role("button", name="Next").click(); pg.wait_for_timeout(500)
+    check(pg.locator("tbody tr").count() == 12, w + "landlords: second page has the rest")
+    pg.get_by_role("button", name="Previous").click(); pg.wait_for_timeout(400)
+    pg.get_by_label("Search landlords").fill("adaeze"); pg.get_by_role("button", name="Search").click(); pg.wait_for_timeout(500)
+    check(pg.locator("tbody tr").count() == 1 and "Adaeze" in pg.locator("tbody").inner_text(), w + "landlords: search by name")
+    pg.get_by_label("Search landlords").fill(""); pg.get_by_role("button", name="Search").click()
+    pg.get_by_label("Filter by status").select_option("past_due"); pg.wait_for_timeout(500)
+    check(pg.locator("tbody tr").count() == 1 and "payment due" in pg.locator("tbody").inner_text().lower() and "over" in pg.locator("tbody").inner_text().lower(), w + "landlords: past-due filter shows the Over tag (14 units on a 10-unit plan)")
+    pg.get_by_label("Filter by status").select_option("")
+    check(pg.get_by_label("Search landlords").input_value() == "", w + "landlords: search box cleared")
+    pg.wait_for_timeout(400); shot("landlords"); no_overflow("landlords")
+
+    # --- plans
+    tab("Plans")
+    check(pg.locator(".adm-card").count() == 4, w + "plans: four plan cards")
+    card = pg.locator(".adm-card", has_text="Starter").first
+    check("on sale" in card.inner_text().lower() and "not on sale" not in card.inner_text().lower(), w + "plans: a paid plan with a code is on sale")
+    check("not on sale yet" in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower(), w + "plans: a paid plan with no code says it is not on sale yet")
+    check(card.get_by_role("button", name="Save changes").is_disabled(), w + "plans: nothing to save until something changes")
+    units = card.get_by_label("Units allowed"); units.fill("abc")
+    card.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(300)
+    check("whole number" in card.inner_text(), w + "plans: junk in a limit gets a plain message and nothing is sent")
+    units.fill("5"); card.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(600)
+    check("Saved." in card.inner_text() and "above the unit limit" in card.inner_text(), w + "plans: lowering a limit saves and reports who is over it")
+    check("nobody has been cut off" in card.inner_text().lower() or "Nobody has been cut off" in card.inner_text(), w + "plans: says nobody was cut off")
+    g = pg.locator(".adm-card", has_text="Growth").first
+    g.get_by_label("Paystack plan code").fill("starter-plan"); g.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(500)
+    check("looks like PLN_" in g.inner_text(), w + "plans: a wrong Paystack code is explained in plain words")
+    g.get_by_label("Paystack plan code").fill("PLN_growth99"); g.get_by_role("button", name="Save changes").click(); pg.wait_for_timeout(600)
+    check("on sale" in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower() and "not on sale" not in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower(), w + "plans: a valid code puts the plan on sale")
+    check(pg.locator(".adm-card", has_text="Free beta").get_by_label("Paystack plan code").count() == 0, w + "plans: the free plan has no Paystack box")
+    shot("plans"); no_overflow("plans")
+
+    # --- agreements
+    tab("Agreements")
+    check("2 of 9 states have an agreement in use" in pg.locator(".adm-note").first.inner_text(), w + "agreements: a count of states in use (Lagos and Anambra)")
+    rows = pg.locator("tbody tr")
+    check(rows.count() == 9, w + "agreements: one row per state")
+    check("Ready to publish" in pg.locator("tr", has_text="Kogi").inner_text(), w + "agreements: a clean draft says ready to publish")
+    check("1 reviewer note left" in pg.locator("tr", has_text="Enugu").inner_text(), w + "agreements: a noted draft says what is left")
+    check("Withdrawn: start a new version" in pg.locator("tr", has_text="Ebonyi").inner_text(), w + "agreements: a withdrawn one says what to do")
+    pg.get_by_label("Filter states").select_option("ready"); pg.wait_for_timeout(200)
+    check(pg.locator("tbody tr").count() == 2, w + "agreements: filter to ready to publish (Kogi and the Anambra v2 draft)")
+    pg.get_by_label("Filter states").select_option("all")
+    shot("agreements"); no_overflow("agreements")
+
+    # a draft with a note can never be published
+    pg.locator("tr", has_text="Enugu").get_by_role("button", name="Open").click(); pg.wait_for_timeout(500)
+    check("reviewer note" in pg.locator(".adm-checks").inner_text(), w + "editor: the note shows as a problem while typing")
+    pg.get_by_label("Name of the reviewing lawyer").fill("Barr. Ada Obi"); pg.get_by_label(re.compile("A lawyer has reviewed")).check()
+    check(pg.get_by_role("button", name="Publish for Enugu").is_disabled(), w + "editor: Publish stays off while a note is left, even with name and tick")
+    body = pg.get_by_label("Agreement text")
+    body.fill(GOOD)
+    check("No reviewer notes left" in pg.locator(".adm-checks").inner_text(), w + "editor: clearing the note turns the check green")
+    check(pg.get_by_role("button", name="Publish for Enugu").is_disabled(), w + "editor: still off until the draft is saved")
+    pg.get_by_role("button", name="Save draft").click(); pg.wait_for_timeout(600)
+    check("Draft saved." in pg.locator(".msg").last.inner_text(), w + "editor: save draft")
+    body.fill(GOOD + "\n\n{{tenant_nickname}}")
+    check("Unknown details: tenant_nickname" in pg.locator(".adm-checks").inner_text(), w + "editor: an unknown detail is named")
+    body.fill(GOOD)
+    pg.get_by_role("button", name="Preview with sample details").click(); pg.wait_for_timeout(200)
+    pv = pg.locator(".adm-preview").inner_text()
+    check("Sample Landlord" in pv and "{{" not in pv and "missing" not in pv, w + "editor: preview fills sample details and nothing is left unfilled")
+    shot("editor"); no_overflow("editor")
+    check(pg.get_by_label(re.compile("A lawyer has reviewed")).is_checked() is False, w + "editor: the tick is cleared after saving, so it always refers to the saved text")
+    check(pg.get_by_role("button", name="Publish for Enugu").is_disabled(), w + "editor: so Publish is off until it is ticked again")
+    pg.get_by_label(re.compile("A lawyer has reviewed")).check()
+    check(pg.get_by_role("button", name="Publish for Enugu").is_enabled(), w + "editor: with a clean saved draft, a name and the tick, Publish is on")
+    pg.get_by_role("button", name="Publish for Enugu").click(); pg.wait_for_timeout(700)
+    check("Published." in pg.locator(".msg").last.inner_text(), w + "editor: published")
+    check(pg.get_by_label("Agreement text").is_disabled() and "This text is final" in pg.inner_text("body"), w + "editor: a published template is read-only and says it is final")
+    check("Barr. Ada Obi" in pg.inner_text("body"), w + "editor: the reviewer is on record")
+    # withdraw
+    pg.get_by_label("Reason").fill("bad"); check(pg.get_by_role("button", name="Withdraw this version").is_disabled(), w + "editor: a withdrawal needs a real reason")
+    pg.get_by_label("Reason").fill("Clause 7 is wrong for Enugu"); pg.get_by_role("button", name="Withdraw this version").click(); pg.wait_for_timeout(700)
+    check("Withdrawn." in pg.locator(".msg").last.inner_text(), w + "editor: withdrawn")
+    pg.get_by_role("button", name="Start version 2").click(); pg.wait_for_timeout(700)
+    check("New draft version started." in pg.locator(".msg").last.inner_text() and not pg.get_by_label("Agreement text").is_disabled(), w + "editor: a new version starts as an editable draft")
+    check(pg.get_by_role("button", name=re.compile("Start version")).count() == 0, w + "editor: no second new version while a draft is open")
+    pg.get_by_role("button", name="← All states").click(); pg.wait_for_timeout(400)
+    check("v2" in pg.locator("tr", has_text="Enugu").inner_text(), w + "agreements: the list now shows version 2")
+
+    # --- activity
+    tab("Activity")
+    txt = pg.inner_text("tbody")
+    check("Template published" in txt and "Template withdrawn" in txt and "Plan changed" in txt, w + "activity: the changes just made are logged")
+    check("unit limit: 10 → 5" in txt, w + "activity: a plan change says what it changed")
+    check("Reviewed by Barr. Ada Obi" in txt, w + "activity: a publication names the reviewer")
+    shot("activity"); no_overflow("activity")
+
+    # --- waitlist
+    tab("Waitlist")
+    check("Old Signup" in pg.inner_text("tbody"), w + "waitlist: the old list still works")
+    no_overflow("waitlist")
+
+    check(errs == [], w + "no script errors" + (f" {errs[:2]}" if errs else ""))
+    ctx.close(); b.close()
+
+if __name__ == "__main__":
+    srv = subprocess.Popen(["npx", "vite", "preview", "--outDir", OUT, "--port", "4175", "--host", "127.0.0.1"], cwd=PROJ, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=os.setsid)
+    try:
+        for _ in range(60):
+            try: urllib.request.urlopen("http://127.0.0.1:4175/"); break
+            except Exception: time.sleep(0.3)
+        import copy
+        with sync_playwright() as pw:
+            snapshot = copy.deepcopy((TEMPLATES, PLANS, SUBS))
+            for width in (1280, 390):
+                TEMPLATES[:], PLANS[:], SUBS[:] = copy.deepcopy(snapshot[0]), copy.deepcopy(snapshot[1]), copy.deepcopy(snapshot[2]); ACTIONS.clear()
+                run(pw, width)
+    finally:
+        os.killpg(os.getpgid(srv.pid), signal.SIGTERM)
+    print("\n" + ("ALL ADMIN BROWSER CHECKS PASSED" if not FAILS else f"{len(FAILS)} FAILED: " + "; ".join(FAILS)))
+    sys.exit(1 if FAILS else 0)

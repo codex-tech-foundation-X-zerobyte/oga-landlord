@@ -1,0 +1,1 @@
+{ "name": "oga-db-harness", "private": true, "type": "module", "dependencies": { "@electric-sql/pglite": "latest" } }

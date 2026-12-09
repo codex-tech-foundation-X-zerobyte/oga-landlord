@@ -1,15 +1,15 @@
 export const MARQUEE = ["Annual rent", "Part payments", "Caution fee", "Agency fee", "Legal fee", "Caretakers", "Tenancy renewals"] as const;
 
 export const STEPS = [
-  { n: "01", title: "Add your property", body: "Buildings, flats and rent amounts. Already have a spreadsheet? Import it and your tenants appear in minutes." },
-  { n: "02", title: "Record rent as it comes", body: "Full or part payments, caution fees and balances. Every naira is logged and every payment gets a receipt." },
-  { n: "03", title: "Let reminders do the talking", body: "Friendly, well-worded messages go out before rent is due. No confrontation, no awkward phone calls." },
+  { n: "01", icon: "building", title: "Add your property", body: "Buildings, flats and rent amounts. Already have a spreadsheet? Import it and your tenants appear in minutes." },
+  { n: "02", icon: "wallet", title: "Record rent as it comes", body: "Full or part payments, caution fees and balances. Every naira is logged and every payment gets a receipt." },
+  { n: "03", icon: "bell", title: "Let reminders do the talking", body: "Friendly, well-worded messages ready to send on WhatsApp or email. No confrontation, no awkward phone calls." },
 ] as const;
 
 export const VIEWS = [
-  { title: "Landlords", body: "Your whole portfolio at a glance: who has paid, what is coming and what needs attention." },
-  { title: "Agents", body: "Manage properties for several landlords, each with access only to what they’ve been given." },
-  { title: "Tenants", body: "See balance and receipts, and report a problem, all in one place." },
+  { icon: "home", title: "Landlords", soon: false, body: "Your whole portfolio at a glance: who has paid, what is coming and what needs attention." },
+  { icon: "users", title: "Agents", soon: false, body: "Connect an agent or caretaker with a Connect ID and choose exactly which properties they see and what they can do." },
+  { icon: "phone", title: "Tenants", soon: false, body: "See what is owed, download receipts and find your landlord's contact and bank details, all in one place." },
 ] as const;
 
 export interface Plan {
@@ -29,11 +29,13 @@ export const PLANS: readonly Plan[] = [
 ];
 
 export const FAQ = [
-  { q: "Do my tenants need to download anything?", a: "No. Reminders and receipts reach them by WhatsApp or email. A tenant portal is available on higher plans." },
-  { q: "Does it work outside Enugu?", a: "Yes. Agreement templates cover every Nigerian state, and you choose yours." },
-  { q: "Can my agent or caretaker use it?", a: "Yes. You decide which properties each person can see." },
-  { q: "How do I pay for Oga Landlord?", a: "Plans are billed monthly and securely through Paystack." },
-  { q: "When does it open?", a: "Soon. Join the waitlist and you’ll hear first." },
+  { q: "Do my tenants need to download anything?", a: "No. You send reminders and receipts from the app in one tap, by WhatsApp or email, and tenants don’t need an account. A tenant portal is coming later." },
+  { q: "Can I bring my spreadsheet?", a: "Yes. Download the template, fill in your properties and tenants, and import up to 300 rows at a time. Rows with a problem are listed in plain words so you can fix them." },
+  { q: "Does it work outside Enugu?", a: "Yes. You choose the state for each property. State-specific agreement templates are coming soon." },
+  { q: "Can my agent or caretaker use it?", a: "Yes. Agents create their own free account and connect with your Connect ID. You choose which properties they see and what they can do, such as recording payments, and you can pause or remove them any time." },
+  { q: "Is my data private?", a: "Each landlord only ever sees their own properties, tenants and payments. The database itself enforces this, not just the app." },
+  { q: "How much does it cost?", a: "It’s free right now: every new account starts on the Beta plan. Paid plans will be billed monthly through Paystack when they open." },
+  { q: "When does it open?", a: "It’s open. Create a free account and add your first property in a couple of minutes." },
 ] as const;
 
 export const STATES = ["Enugu", "Lagos", "FCT Abuja", "Anambra", "Rivers"] as const;

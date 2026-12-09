@@ -1,0 +1,14 @@
+{
+  "name": "Oga Landlord",
+  "short_name": "Oga Landlord",
+  "description": "Rent, tenants and tenancy records for Nigerian landlords.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f1e7d4",
+  "theme_color": "#3b2619",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

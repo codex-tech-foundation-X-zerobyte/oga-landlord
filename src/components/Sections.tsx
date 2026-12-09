@@ -1,4 +1,7 @@
+import { Link } from "react-router-dom";
 import { FAQ, LINKS, MARQUEE, PLANS, STATES, STEPS, VIEWS } from "../content";
+import { Icon } from "./Icons";
+import { LogoCrest } from "./Logo";
 
 export function Marquee() {
   const items = [...MARQUEE, ...MARQUEE];
@@ -20,7 +23,8 @@ export function HowItWorks() {
         <ol className="steps">
           {STEPS.map((s) => (
             <li className="step rv" key={s.n}>
-              <b>{s.n}</b><h3>{s.title}</h3><p>{s.body}</p>
+              <span className="ic"><Icon name={s.icon} size={24} /></span>
+              <b>Step {s.n}</b><h3>{s.title}</h3><p>{s.body}</p>
             </li>
           ))}
         </ol>
@@ -69,7 +73,7 @@ export function Details() {
               </div>
               <div className="lines"><i /><i /><i /><i /><i /><i /></div>
             </div>
-            <h3>Agreements for your state</h3>
+            <h3>Agreements for your state <span className="soon">Coming soon</span></h3>
             <p>Choose your state, edit the terms and download.</p>
           </article>
         </div>
@@ -87,7 +91,13 @@ export function Views() {
           <h2>Everyone sees <em>what they need.</em></h2>
         </div>
         <div className="views rv">
-          {VIEWS.map((v) => <div key={v.title}><h3>{v.title}</h3><p>{v.body}</p></div>)}
+          {VIEWS.map((v) => (
+            <div key={v.title}>
+              <span className="ic"><Icon name={v.icon} size={24} /></span>
+              <h3>{v.title}{v.soon && <span className="soon">Coming soon</span>}</h3>
+              <p>{v.body}</p>
+            </div>
+          ))}
         </div>
       </div>
     </section>
@@ -100,17 +110,25 @@ export function Pricing() {
       <div className="wrap">
         <div className="hd rv">
           <p className="eyebrow">Pricing</p>
-          <h2>Simple, in <em>naira.</em></h2>
-          <p className="sub">Billed securely through Paystack. Plan details are being finalised.</p>
+          <h2>Free to start. Simple, in <em>naira.</em></h2>
         </div>
+        <div className="beta rv">
+          <span className="ic"><Icon name="sparkle" size={22} /></span>
+          <div>
+            <b>Free while we’re in beta</b>
+            <p>Every new landlord account starts on the Beta plan, with up to 50 units and 5 agents, at no charge. Paid plans come later and will be billed securely through Paystack.</p>
+          </div>
+          <Link className="bt dark" to="/signup">Start free</Link>
+        </div>
+        <p className="sub plansub rv">Planned paid plans, prices still being finalised:</p>
         <div className="plans rv">
           {PLANS.map((p) => (
             <div className={`plan${p.featured ? " f" : ""}`} key={p.name}>
+              {p.featured && <span className="flag">Most popular</span>}
               <h3>{p.name}</h3>
               <div className="n">{p.price}<small>{p.period ? ` ${p.period}` : ""}</small></div>
               <div className="k">{p.note}</div>
-              <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
-              <a className="bt" href="#join">Join waitlist</a>
+              <ul>{p.features.map((f) => <li key={f}><Icon name="check" size={16} />{f}</li>)}</ul>
             </div>
           ))}
         </div>
@@ -139,10 +157,9 @@ export function Privacy() {
     <section className="sec nt" id="privacy">
       <div className="wrap narrow">
         <h2 className="small">Privacy notice</h2>
-        <p>When you join the waitlist we collect your name, WhatsApp number, whether you are a landlord, agent or tenant, and your email address if you choose to give it. We use them only to tell you about Oga Landlord and its launch. We don’t sell your details.</p>
-        <p>To protect the form from abuse we also keep an anonymised code made from your internet address, not the address itself. Your details are stored securely and are not visible to the public.</p>
-        <p>The form uses Cloudflare Turnstile to block automated sign-ups. See Cloudflare’s <a href="https://www.cloudflare.com/turnstile-privacy-policy/" target="_blank" rel="noopener noreferrer">Turnstile Privacy Addendum</a>.</p>
-        <p>You can ask us to remove your details at any time by replying to any message we send you.</p>
+        <p>When you create an account we collect your name, email address and, if you give it, your phone number, and whether you are a landlord, agent or tenant. As a landlord you also add properties, tenants and payments, which are yours.</p>
+        <p>We use this information only to run Oga Landlord for you. We don’t sell your details. Each landlord can see only their own records, plus whatever they choose to share with an agent they connect. Your data is stored securely and is not visible to the public.</p>
+        <p>You can ask us to remove your account and your data at any time through any of the Sephry Tech channels listed below.</p>
       </div>
     </section>
   );
@@ -152,9 +169,9 @@ export function Footer() {
   return (
     <footer className="foot">
       <div className="wrap fgrid">
-        <div><div className="logo">Oga Landlord</div><p>Calm, respectful rent management for Nigerian landlords, agents and tenants. Made in Enugu.</p></div>
+        <div><LogoCrest size={132} className="footcrest" /><p>Calm, respectful rent management for Nigerian landlords. Made in Enugu.</p></div>
         <div><b>Product</b><a href="#how">How it works</a><a href="#details">Details</a><a href="#pricing">Pricing</a></div>
-        <div><b>Company</b><a href="#faq">FAQ</a><a href="#privacy">Privacy notice</a><a href="#join">Join waitlist</a></div>
+        <div><b>Account</b><Link to="/signup">Create account</Link><Link to="/login">Log in</Link><a href="#faq">FAQ</a><a href="#privacy">Privacy notice</a></div>
         <div>
           <b>Follow Sephry Tech</b>
           <a href={LINKS.x} target="_blank" rel="noopener noreferrer">X (Twitter)</a>

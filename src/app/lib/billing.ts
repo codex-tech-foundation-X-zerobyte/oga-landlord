@@ -1,0 +1,115 @@
+// Pure helpers for the Billing page. No network, no React.
+import { formatDate, formatNaira } from "./format";
+
+export interface PlanRow { code: string; name: string; price_kobo: number; max_units: number | null; max_agents: number | null; tenant_portal: boolean; active: boolean }
+export interface SubRow {
+  plan_code: string; status: "trialing" | "active" | "past_due" | "cancelled"; current_period_end: string | null;
+  paystack_subscription_code: string | null; cancels_at_period_end: boolean;
+}
+
+/** Plans are billed monthly. 0 is the free beta. */
+export function priceText(kobo: number): string {
+  return kobo <= 0 ? "Free" : `${formatNaira(kobo)} a month`;
+}
+
+/** "Up to 30 units", "Unlimited units", "1 agent". */
+export function limitText(n: number | null, one: string, many: string, upTo = true): string {
+  if (n === null) return `Unlimited ${many}`;
+  if (n === 0) return `No ${many}`;
+  return `${upTo && n > 1 ? "Up to " : ""}${n} ${n === 1 ? one : many}`;
+}
+
+/** The plans a landlord can buy, cheapest first. The free beta and plans switched off are not for sale. */
+export function plansForSale(plans: PlanRow[]): PlanRow[] {
+  return plans.filter((p) => p.active && p.price_kobo > 0).sort((a, b) => a.price_kobo - b.price_kobo);
+}
+
+export interface State { headline: string; detail: string; tone: "good" | "warn" | "bad" | "neutral" }
+
+/** What the landlord is told about their subscription, in plain words. */
+export function subscriptionState(sub: SubRow | null, plan: PlanRow | null): State {
+  const name = plan?.name ?? "Your plan";
+  if (!sub) return { headline: "No plan yet", detail: "Pick a plan below to get started.", tone: "neutral" };
+  const until = sub.current_period_end ? formatDate(sub.current_period_end.slice(0, 10)) : "";
+  switch (sub.status) {
+    case "trialing":
+      return sub.plan_code === "beta"
+        ? { headline: "Free beta", detail: "You’re on the free beta plan. Choose a paid plan below whenever you’re ready.", tone: "neutral" }
+        : { headline: `${name} (trial)`, detail: "You’re on a trial. Choose a plan below to keep going.", tone: "neutral" };
+    case "active":
+      return sub.cancels_at_period_end
+        ? { headline: `${name} · ends ${until || "soon"}`, detail: "You won’t be charged again. Everything stays available until then.", tone: "warn" }
+        : { headline: `${name} · active`, detail: until ? `Renews on ${until}.` : "Your subscription is active.", tone: "good" };
+    case "past_due":
+      return { headline: `${name} · payment didn’t go through`, detail: "Please update your card with Manage billing. Everything keeps working while you sort it out.", tone: "warn" };
+    case "cancelled":
+      return { headline: "Subscription ended", detail: "You can still see everything, but adding new things is paused. Subscribe below to continue.", tone: "bad" };
+  }
+}
+
+export interface Notice { title: string; detail: string }
+
+const DAY = 86_400_000;
+const dayNumber = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY;
+
+/** A short note for the Home screen when the subscription needs attention, or null when everything is fine. `today` is "YYYY-MM-DD". */
+export function billingNotice(sub: SubRow | null, today: string): Notice | null {
+  if (!sub) return null;
+  if (sub.status === "past_due") return { title: "Your payment didn’t go through", detail: "Update your card so nothing is interrupted." };
+  if (sub.status === "cancelled") return { title: "Your subscription has ended", detail: "Adding new things is paused until you subscribe again." };
+  if (sub.status === "active" && sub.cancels_at_period_end && sub.current_period_end) {
+    const left = dayNumber(sub.current_period_end.slice(0, 10)) - dayNumber(today);
+    if (left < 0) return null;
+    if (left <= 7) return { title: left === 0 ? "Your plan ends today" : `Your plan ends in ${left} day${left === 1 ? "" : "s"}`, detail: `It ends on ${formatDate(sub.current_period_end.slice(0, 10))} and won’t renew.` };
+  }
+  return null;
+}
+
+/** Mirrors the database rule, so the button is greyed out before the database would refuse. */
+export function canSubscribe(sub: SubRow | null): boolean {
+  if (!sub) return true;
+  return !((sub.status === "active" || sub.status === "past_due") && sub.paystack_subscription_code !== null);
+}
+
+/** The reference Paystack puts in the address when sending the landlord back. Only our own shape is accepted. */
+export function callbackReference(search: string): string {
+  const params = new URLSearchParams(search);
+  const ref = params.get("reference") ?? params.get("trxref") ?? "";
+  return /^ol_[0-9a-f]{32}$/.test(ref) ? ref : "";
+}
+
+/** The browser only follows a payment address that really is https and paystack.com. */
+export function isPaystackUrl(u: unknown): u is string {
+  if (typeof u !== "string" || u.length > 2000 || !/^\S+$/.test(u)) return false;
+  try {
+    const url = new URL(u);
+    return url.protocol === "https:" && url.username === "" && url.password === "" && (url.hostname === "paystack.com" || url.hostname.endsWith(".paystack.com"));
+  } catch {
+    return false;
+  }
+}
+
+const CHECKOUT_MESSAGE: Record<string, string> = {
+  already_subscribed: "You already have a subscription. Use Manage billing to change your card or cancel it.",
+  plan_unavailable: "That plan isn’t available right now. Please choose another or try again later.",
+  rate_limited: "Too many attempts. Please wait a little and try again.",
+  not_allowed: "Only the landlord can manage billing.",
+  not_signed_in: "Please log in again to continue.",
+  no_subscription: "There’s no card to manage yet.",
+  payment_unavailable: "We couldn’t reach the payment page. Nothing was charged. Please try again in a moment.",
+};
+/** A calm message for any error word the payment functions can return. */
+export function checkoutMessage(code: unknown): string {
+  // own keys only: a plain object also "has" names like constructor and toString
+  const known = typeof code === "string" && Object.prototype.hasOwnProperty.call(CHECKOUT_MESSAGE, code);
+  return known ? (CHECKOUT_MESSAGE[code] as string) : "Something went wrong. Nothing was charged. Please try again.";
+}
+
+export type Outcome = "waiting" | "paid" | "failed" | "unknown";
+/** What a checkout's status means for the landlord returning from Paystack. */
+export function outcomeOf(checkoutStatus: string | null | undefined): Outcome {
+  if (checkoutStatus === "paid") return "paid";
+  if (checkoutStatus === "failed") return "failed";
+  if (checkoutStatus === "pending") return "waiting";
+  return "unknown";
+}

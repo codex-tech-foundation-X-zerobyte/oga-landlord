@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import ActivityTab from "./ActivityTab";
+import AgreementsTab from "./AgreementsTab";
+import LandlordsTab from "./LandlordsTab";
+import PlansTab from "./PlansTab";
 import { supabase } from "./client";
 
 type Role = "landlord" | "agent" | "tenant";
@@ -98,7 +102,7 @@ export default function AdminApp() {
           <button className="bt" onClick={() => void signOut()}>Sign out</button>
         </div>
       )}
-      {stage === "ready" && <Dashboard onSignOut={() => void signOut()} />}
+      {stage === "ready" && <AdminShell onSignOut={() => void signOut()} />}
     </main>
   );
 }
@@ -190,7 +194,35 @@ function Mfa({ mode, onDone, onCancel }: { mode: "enroll" | "verify"; onDone: ()
   );
 }
 
-function Dashboard({ onSignOut }: { onSignOut: () => void }) {
+type Tab = "landlords" | "plans" | "agreements" | "activity" | "waitlist";
+const TABS: { key: Tab; label: string }[] = [
+  { key: "landlords", label: "Landlords" }, { key: "plans", label: "Plans" }, { key: "agreements", label: "Agreements" },
+  { key: "activity", label: "Activity" }, { key: "waitlist", label: "Waitlist" },
+];
+
+function AdminShell({ onSignOut }: { onSignOut: () => void }) {
+  const [tab, setTab] = useState<Tab>("landlords");
+  return (
+    <>
+      <div className="bar2">
+        <h1>Admin</h1>
+        <button className="bt" onClick={onSignOut}>Sign out</button>
+      </div>
+      <div className="adm-tabs" role="tablist" aria-label="Admin sections">
+        {TABS.map((t) => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? "adm-tab on" : "adm-tab"} onClick={() => setTab(t.key)}>{t.label}</button>
+        ))}
+      </div>
+      {tab === "landlords" && <LandlordsTab />}
+      {tab === "plans" && <PlansTab />}
+      {tab === "agreements" && <AgreementsTab />}
+      {tab === "activity" && <ActivityTab />}
+      {tab === "waitlist" && <WaitlistTab />}
+    </>
+  );
+}
+
+function WaitlistTab() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
@@ -249,10 +281,6 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
 
   return (
     <>
-      <div className="bar2">
-        <h1>Waitlist</h1>
-        <button className="bt" onClick={onSignOut}>Sign out</button>
-      </div>
       <div className="stats">
         <div className="stat"><b>{stats.total}</b>Total</div>
         <div className="stat"><b>{stats.today}</b>Today</div>

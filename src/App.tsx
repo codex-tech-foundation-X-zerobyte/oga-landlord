@@ -1,5 +1,7 @@
 import { lazy, Suspense } from "react";
-import { WaitlistForm } from "./components/WaitlistForm";
+import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
+import { Icon } from "./components/Icons";
+import { LogoMark } from "./components/Logo";
 import { Stage } from "./components/Stage";
 import { Details, Faq, Footer, HowItWorks, Marquee, Pricing, Privacy, Views } from "./components/Sections";
 import { useReveal } from "./hooks/useReveal";
@@ -10,13 +12,14 @@ function Landing() {
     <>
       <header className="top">
         <div className="wrap bar">
-          <a className="logo" href="#top">Oga Landlord</a>
+          <a className="logo" href="#top"><LogoMark size={40} />Oga Landlord</a>
           <nav aria-label="Main">
             <a href="#how">How it works</a>
             <a href="#details">Details</a>
             <a href="#pricing">Pricing</a>
             <a href="#faq">FAQ</a>
-            <a className="bt dark" href="#join">Join waitlist</a>
+            <Link className="login" to="/login">Log in</Link>
+            <Link className="bt dark" to="/signup">Get started</Link>
           </nav>
         </div>
       </header>
@@ -27,14 +30,19 @@ function Landing() {
               <p className="eyebrow">For landlords across Nigeria</p>
               <h1>Rent, without the <em>awkward calls.</em></h1>
               <p className="lead">
-                Oga Landlord tracks every flat, payment and tenancy, and sends friendly reminders on your behalf. You stay
+                Oga Landlord tracks every flat, payment and tenancy, and writes the friendly reminders for you. You stay
                 organised. Your tenants stay respected.
               </p>
               <div className="cta">
-                <a className="bt dark" href="#join">Join the waitlist →</a>
-                <a className="bt" href="#how">See how it works</a>
+                <Link className="bt gold" to="/signup">Create your free account <Icon name="arrow" size={18} /></Link>
+                <Link className="bt ghost" to="/login">Log in</Link>
               </div>
-              <p className="meta"><i />Made in Enugu · Agreements for all 36 states and the FCT</p>
+              <ul className="proofs">
+                <li><Icon name="check" size={16} />Free during beta</li>
+                <li><Icon name="check" size={16} />Works on any phone</li>
+                <li><Icon name="check" size={16} />Reminders ready for WhatsApp</li>
+              </ul>
+              <p className="meta"><i />Made in Enugu, Nigeria</p>
             </div>
             <Stage />
           </div>
@@ -48,10 +56,13 @@ function Landing() {
         <section className="join" id="join">
           <div className="wrap panel rv">
             <div>
-              <h2>Be first <em>through the door.</em></h2>
-              <p>Join the waitlist for early access and launch updates. We’ll message you when Oga Landlord opens.</p>
+              <h2>Ready to stop <em>chasing rent?</em></h2>
+              <p>Create a free account, add your first property and have your tenants and balances in one place today.</p>
             </div>
-            <WaitlistForm />
+            <div className="ctas">
+              <Link className="bt gold" to="/signup">Create your free account <Icon name="arrow" size={18} /></Link>
+              <Link className="bt ghost" to="/login">I already have an account</Link>
+            </div>
           </div>
         </section>
         <Privacy />
@@ -61,17 +72,20 @@ function Landing() {
   );
 }
 
-// The admin page is loaded only on /admin, so visitors never download the admin code.
+// Each part is loaded only where it is used, so visitors never download admin or app code.
 const AdminApp = lazy(() => import("./admin/AdminApp"));
+const AppRoutes = lazy(() => import("./app/AppRoutes"));
 
 export function App() {
-  const isAdmin = window.location.pathname.replace(/\/+$/, "") === "/admin";
-  if (isAdmin) {
-    return (
+  return (
+    <BrowserRouter>
       <Suspense fallback={null}>
-        <AdminApp />
+        <Routes>
+          <Route path="/" element={<Landing />} />
+          <Route path="/admin" element={<AdminApp />} />
+          <Route path="/*" element={<AppRoutes />} />
+        </Routes>
       </Suspense>
-    );
-  }
-  return <Landing />;
+    </BrowserRouter>
+  );
 }
