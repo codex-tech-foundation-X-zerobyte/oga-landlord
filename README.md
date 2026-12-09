@@ -193,7 +193,7 @@ Test: `19_media_by_plan.sql`; `scripts/check-media.mjs` keeps the app and the da
 
 ## Logo in PDFs
 The receipt header and every agreement page carry the crest, embedded once as a small JPEG (`src/app/lib/logoData.ts`, about 12 KB) by the PDF writer
-(`lib/pdf.ts`, `Page.logo`). A PDF that draws no logo contains no picture. To change the crest, replace `brand/oga-crest-original.png` and regenerate:
+(`lib/pdf.ts`, `Page.logo`). A PDF that draws no logo contains no picture. To change the crest, replace `brand/oga-crest-original.png` (the blue version; the old brown one is `brand/oga-crest-brown-original.png`) and regenerate:
 ```python
 from PIL import Image; import io, base64
 im = Image.open("brand/oga-crest-original.png").convert("RGB"); w, h = im.size; c = int(w * 0.05)

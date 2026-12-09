@@ -3,7 +3,8 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./AuthProvider";
 import { Shell, type NavItem } from "./Shell";
 import { ClaimInvite, Forgot, Join, Login, Reset, Signup } from "./pages/AuthPages";
-import { Profile } from "./pages/Profile";
+import { Settings } from "./pages/Settings";
+import { Menu } from "./pages/Menu";
 import { Home } from "./landlord/Home";
 import { Agreement } from "./landlord/Agreement";
 import { Billing } from "./landlord/Billing";
@@ -25,19 +26,32 @@ import { TenantPayments } from "./tenant/TenantPayments";
 import { TenantRequests } from "./tenant/TenantRequests";
 import { TenantReceipt } from "./tenant/TenantReceipt";
 import "./app.css";
+import "./theme.css";
 
 const LANDLORD_NAV: readonly NavItem[] = [
   { to: "/app", label: "Home", icon: "home", end: true },
   { to: "/app/properties", label: "Properties", icon: "building" },
   { to: "/app/people", label: "People", icon: "users" },
   { to: "/app/money", label: "Money", icon: "wallet" },
-  { to: "/app/more", label: "More", icon: "grid" },
+  { to: "/app/more", label: "Menu", icon: "grid" },
+];
+const LANDLORD_MANAGE: readonly NavItem[] = [
+  { to: "/app/requests", label: "Repairs", icon: "alert" },
+  { to: "/app/available", label: "Available units", icon: "door" },
+  { to: "/app/agents", label: "Agents", icon: "users" },
+  { to: "/app/billing", label: "Plan and billing", icon: "wallet" },
+  { to: "/app/import", label: "Import", icon: "upload" },
+];
+const AGENT_MANAGE: readonly NavItem[] = [
+  { to: "/app/requests", label: "Repairs", icon: "alert" },
+  { to: "/app/available", label: "Available units", icon: "door" },
+  { to: "/app/connections", label: "Landlords", icon: "users" },
 ];
 const TENANT_NAV: readonly NavItem[] = [
   { to: "/app", label: "Home", icon: "home", end: true },
   { to: "/app/payments", label: "Payments", icon: "receipt" },
   { to: "/app/requests", label: "Repairs", icon: "door" },
-  { to: "/app/more", label: "More", icon: "grid" },
+  { to: "/app/more", label: "Menu", icon: "grid" },
 ];
 
 function Centered({ children }: { children: ReactNode }) {
@@ -48,7 +62,7 @@ function Centered({ children }: { children: ReactNode }) {
 function WorkApp({ agent }: { agent: boolean }) {
   return (
     <AccessProvider>
-      <Shell items={LANDLORD_NAV}>
+      <Shell items={LANDLORD_NAV} manage={agent ? AGENT_MANAGE : LANDLORD_MANAGE}>
         <Routes>
           <Route index element={<Home />} />
           <Route path="properties" element={<Properties />} />
@@ -64,7 +78,8 @@ function WorkApp({ agent }: { agent: boolean }) {
           <Route path="available" element={<Available />} />
           {agent ? <Route path="connections" element={<Connections />} /> : <Route path="agents" element={<Agents />} />}
           {!agent && <Route path="import" element={<ImportPage />} />}
-          <Route path="more" element={<Profile />} />
+          <Route path="more" element={<Menu />} />
+          <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/app" replace />} />
         </Routes>
       </Shell>
@@ -81,7 +96,8 @@ function TenantApp() {
         <Route path="payments" element={<TenantPayments />} />
         <Route path="requests" element={<TenantRequests />} />
         <Route path="receipts/:id" element={<TenantReceipt />} />
-        <Route path="more" element={<Profile />} />
+        <Route path="more" element={<Menu />} />
+          <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
       </Routes>
     </Shell>

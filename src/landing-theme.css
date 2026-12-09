@@ -1,0 +1,50 @@
+/* Soft lavender theme for the landing page. Loaded after styles.css, so it only restates what changes. */
+:root {
+  --bg: #f5f2ff; --sf: #ffffff; --ink: #1e1a3c; --mut: #5a5778; --ln: rgba(70, 55, 140, .14);
+  --ac: #5b45e0; --fg: #1d7757; --deep: #2b2466; --br: #8b7cf6; --gold: #e8b04b; --on: #ffffff;
+  --soft: #ece7ff; --lav: #c9b7fd; --lav2: #bcbafc;
+  --sans: Inter, "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; --serif: var(--sans);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14122b; --sf: #1e1b3f; --ink: #eeebff; --mut: #b4b0d8; --ln: rgba(255, 255, 255, .13); --ac: #a99dff; --fg: #6fd4aa; --deep: #2a2560; --on: #14122b; --soft: #2a2660; }
+}
+h1, h2, h3, summary, .done, .logo, .step h3, .views h3 { font-family: var(--sans); font-weight: 700; letter-spacing: -.03em; }
+h1 { line-height: 1.04; } summary { font-size: clamp(18px, 2.4vw, 22px); font-weight: 650; letter-spacing: -.01em; }
+.logo { font-size: 19px; }
+.top { background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--ln); backdrop-filter: blur(10px); }
+nav a { color: var(--mut); transition: transform .15s ease-out; } nav a:hover { color: var(--ink); } nav .login { color: var(--ink); }
+.bt { border-radius: 999px; font-weight: 600; transition: transform .15s ease-out; }
+.bt:hover:not(:disabled) { transform: translateY(-1px); }
+.bt.dark { background: var(--deep); border-color: var(--deep); color: #fff; box-shadow: 0 10px 22px -12px rgba(43, 36, 102, .8); }
+.bt.gold { background: var(--ac); border-color: var(--ac); color: #fff; box-shadow: 0 12px 26px -12px rgba(91, 69, 224, .8); }
+.bt.gold:hover:not(:disabled) { background: #6b58f0; border-color: #6b58f0; color: #fff; }
+.bt.ghost { border-color: var(--ln); color: var(--ink); background: var(--sf); }
+.bt.ghost:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
+.panel .bt.gold, .plan.f .bt.gold { background: var(--lav); border-color: var(--lav); color: #1e1a3c; box-shadow: none; }
+.panel .bt.ghost, .plan.f .bt.ghost { background: transparent; border-color: rgba(255, 255, 255, .4); color: #fff; }
+.panel em, .plan.f em { color: var(--lav); }
+
+/* Hero */
+.hero { color: var(--ink); background: radial-gradient(700px 420px at 88% 8%, rgba(201, 183, 253, .85), transparent 65%), radial-gradient(600px 420px at 0% 100%, rgba(188, 186, 252, .6), transparent 65%), linear-gradient(180deg, #f1ecff 0%, var(--bg) 100%); }
+.hero::before { opacity: .35; background-image: linear-gradient(rgba(91, 69, 224, .07) 1px, transparent 1px), linear-gradient(90deg, rgba(91, 69, 224, .07) 1px, transparent 1px); }
+.hero .eyebrow { color: var(--ac); } .hero h1 { color: var(--ink); } .hero em { color: var(--ac); font-style: normal; }
+.hero .lead, .hero .meta, .proofs { color: var(--mut); } .hero .meta i { background: var(--ac); } .proofs .ico { color: var(--fg); }
+.hero .house { color: var(--ac); opacity: .16; }
+.hero .phone { background: #1e1a3c; box-shadow: 0 0 0 1px rgba(91, 69, 224, .2), 0 50px 80px -30px rgba(59, 47, 168, .55); }
+@media (prefers-color-scheme: dark) { .hero { background: radial-gradient(700px 420px at 88% 8%, rgba(106, 88, 240, .45), transparent 65%), linear-gradient(180deg, #1c1940, var(--bg)); } }
+.strip { background: var(--soft); border-block: 1px solid var(--ln); }
+.strip > div { color: var(--ink); font-size: 20px; font-weight: 600; font-family: var(--sans); } .strip span::after { color: var(--ac); }
+
+/* Cards */
+.step, .step:last-child, .views > div, .views > div + div { border-radius: 24px; box-shadow: 0 1px 2px rgba(60, 45, 130, .06), 0 18px 40px -26px rgba(60, 45, 130, .35); }
+.step { border-top-width: 1px; } .step:nth-child(n) { border-top-color: var(--ln); }
+.step h3, .views h3 { font-size: 24px; }
+.step:nth-child(1) .ic { background: #ece7ff; color: #4a37c9; } .step:nth-child(2) .ic { background: #fff0cf; color: #8a5a06; } .step:nth-child(3) .ic { background: #dcf5ea; color: #17694d; }
+.soon { background: #fff0cf; color: #7a4f05; }
+.beta { color: var(--ink); background: linear-gradient(150deg, #c9b7fd, #bcbafc); box-shadow: 0 24px 44px -28px rgba(91, 69, 224, .6); }
+.beta .ic { background: #fff; color: #4a37c9; }
+.plans { border-radius: 24px; overflow: hidden; }
+.paper, .cd, .bubble { border-radius: 18px; }
+.foot { background: var(--sf); }
+h1 em, .hero h1 em, .hero em { color: var(--ac); font-style: normal; }
+.panel h2 em, .panel h1 em { color: var(--lav); }

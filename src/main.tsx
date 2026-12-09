@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./fonts.css";
 import "./styles.css";
+import "./landing-theme.css";
 
 document.documentElement.classList.add("js");
 const root = document.getElementById("root");

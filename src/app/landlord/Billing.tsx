@@ -111,7 +111,7 @@ export function Billing() {
   }
 
   if (profile?.role !== "landlord") {
-    return <section className="page narrow"><p><Link to="/app/more">← More</Link></p><p>Billing is managed by the landlord.</p></section>;
+    return <section className="page narrow"><p><Link to="/app/more">← Menu</Link></p><p>Billing is managed by the landlord.</p></section>;
   }
 
   const current = plans?.find((p) => p.code === sub?.plan_code) ?? null;
@@ -121,7 +121,7 @@ export function Billing() {
 
   return (
     <section className="page">
-      <p><Link to="/app/more">← More</Link></p>
+      <p><Link to="/app/more">← Menu</Link></p>
       <h1>Plan and billing</h1>
 
       {confirming === "waiting" && <p className="msg" role="status">Confirming your payment. This usually takes a few seconds…</p>}

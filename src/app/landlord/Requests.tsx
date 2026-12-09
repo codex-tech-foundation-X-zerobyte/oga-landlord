@@ -56,7 +56,7 @@ export function Requests() {
 
   return (
     <section className="page">
-      <p><Link to="/app/more">← More</Link></p>
+      <p><Link to="/app/more">← Menu</Link></p>
       <h1>Repair requests</h1>
       <p className="muted">Problems your tenants have reported from their portal.</p>
       {error && <p className="msg" role="alert">{error}</p>}

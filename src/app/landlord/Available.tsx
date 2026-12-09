@@ -111,7 +111,7 @@ export function Available() {
 
   return (
     <section className="page narrow">
-      <p><Link to="/app/more">← Account</Link></p>
+      <p><Link to="/app/more">← Menu</Link></p>
       <h1>Available units</h1>
       <p className="muted">{isAgent ? "Units the landlords you work with have listed as empty, with their asking rent." : "List an empty unit with its asking rent. Agents you have connected with can see listed units for the properties you gave them. A unit comes off the list on its own when you add a tenant to it."}</p>
       {error && <p className="msg" role="alert">{error}</p>}

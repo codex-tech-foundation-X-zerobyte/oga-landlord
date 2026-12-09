@@ -123,7 +123,7 @@ export function Connections() {
 
   return (
     <section className="page narrow">
-      <p><Link to="/app/more">← Account</Link></p>
+      <p><Link to="/app/more">← Menu</Link></p>
       <h1>Landlords</h1>
       <p className="muted">Work with landlords who invite you, or ask a landlord for their Connect ID and send a request. You only see what each landlord chooses to share.</p>
       {error && <p className="msg" role="alert">{error}</p>}

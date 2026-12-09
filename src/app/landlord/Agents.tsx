@@ -164,7 +164,7 @@ export function Agents() {
 
   return (
     <section className="page narrow">
-      <p><Link to="/app/more">← Account</Link></p>
+      <p><Link to="/app/more">← Menu</Link></p>
       <h1>Agents</h1>
       <p className="muted">An agent helps you collect rent and look after tenants. Agents are free: your plan covers them. They only see what you choose.</p>
       {error && <p className="msg" role="alert">{error}</p>}
