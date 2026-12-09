@@ -166,7 +166,7 @@ export function Home() {
         </div>
       )}
 
-      {d && sum && d.tenants > 0 && (
+      {d && sum && (
         <div className="banner">
           <div>
             <span className="lab">Collected this month</span>
@@ -176,7 +176,7 @@ export function Home() {
                 <Bar percent={pct} label="Rent due this month that is paid" />
                 <p className="cap">{Math.round(pct)}% of the {formatNaira(monthDue)} due this month is paid</p>
               </>
-            ) : <p className="cap">Nothing falls due for the rest of this month.</p>}
+            ) : <p className="cap">{d.tenants === 0 ? "Add your first tenant and your rent tracking starts here." : "Nothing falls due for the rest of this month."}</p>}
           </div>
           <div className="side2">
             <Link className={`chip${sum.overdueCount > 0 ? " hot" : ""}`} to="/app/money">
@@ -191,7 +191,7 @@ export function Home() {
         </div>
       )}
 
-      {d && d.properties > 0 && (
+      {d && (
         <div className="sgrid three">
           <StatCard icon="building" tint="gold" label="Properties" value={d.properties} sub={<Link to="/app/properties">{isAgent ? "See properties" : "Manage properties"}</Link>} />
           <StatCard icon="door" tint="green" label="Units let" value={`${d.activeLeases} of ${d.units}`}

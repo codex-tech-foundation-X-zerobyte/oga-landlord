@@ -13,12 +13,12 @@
   --ol-ac-ink: #ffffff;
   --ol-deep: #3b2fa8;
   --ol-good: #1d7757;
-  --ol-warn: #8a6a1f;
-  --ol-bad: #b3261e;
-  --ol-gold: #e8b04b;
+  --ol-warn: #35248a;
+  --ol-bad: #b31e3c;
+  --ol-gold: #9787e8;
   --ol-c1: #5b45e0;
   --ol-c2: #1d7757;
-  --ol-c3: #d97706;
+  --ol-c3: #6c56d9;
   --ol-c4: #8b7cf6;
   --ol-c5: #3b2fa8;
   --ol-c6: #0284c7;
@@ -44,12 +44,12 @@
   --ol-ac-ink: #14122b;
   --ol-deep: #6a58f0;
   --ol-good: #6fd4aa;
-  --ol-warn: #e8b04b;
-  --ol-bad: #ff8a80;
-  --ol-gold: #e8b04b;
+  --ol-warn: #9787e8;
+  --ol-bad: #ff8099;
+  --ol-gold: #9787e8;
   --ol-c1: #a99dff;
   --ol-c2: #6fd4aa;
-  --ol-c3: #e8b04b;
+  --ol-c3: #9787e8;
   --ol-c4: #c4b5fd;
   --ol-c5: #6a58f0;
   --ol-c6: #7dd3fc;
@@ -702,3 +702,32 @@
   .adm-shell h1 { font-size: 22px; }
   .adm-shell .ol-donut-wrap { justify-content: center; }
 }
+
+/* ---------- Depth, motion and a nav fix (the landing page's global nav{display:flex} leaked in) ---------- */
+.adm-shell { --ease: cubic-bezier(.22, .9, .28, 1);
+  --ol-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 1px 1px rgba(40, 30, 110, .07), 0 6px 12px -4px rgba(40, 30, 110, .12), 0 22px 40px -18px rgba(40, 30, 110, .28), 0 40px 70px -40px rgba(91, 69, 224, .35); }
+.adm-shell.ol-dark { --ol-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 10px 20px -8px rgba(0, 0, 0, .6), 0 30px 50px -24px rgba(0, 0, 0, .7); }
+.adm-shell .ol-nav { display: flex; flex-direction: column; align-items: stretch; gap: 2px; font-size: inherit; font-weight: inherit; }
+.adm-shell .ol-group { display: grid; gap: 2px; }
+.adm-shell .ol-item { transition: transform .3s var(--ease), background-color .2s ease, color .2s ease, box-shadow .3s var(--ease); }
+.adm-shell .ol-item:hover:not(.active) { transform: translateX(3px); }
+.adm-shell .ol-item.active { background: linear-gradient(180deg, #6b58f0 0%, #5b45e0 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 16px -8px rgba(91, 69, 224, .8); }
+.adm-shell .ol-card, .adm-shell .ol-akpi { background: linear-gradient(180deg, var(--ol-surface) 0%, color-mix(in srgb, var(--ol-surface) 94%, var(--ol-ac)) 100%); transition: transform .4s var(--ease), box-shadow .4s var(--ease); }
+.adm-shell .ol-card:hover, .adm-shell .ol-akpi:hover { transform: translateY(-4px); }
+@keyframes ol-rise { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: none; } }
+.adm-shell .ol-main > :not(.ol-top) > *, .adm-shell .ol-main .ol-card, .adm-shell .ol-main .ol-akpi { animation: ol-rise .55s var(--ease) both; }
+.adm-shell .ol-main > :not(.ol-top) > :nth-child(2) { animation-delay: .05s; } .adm-shell .ol-main > :not(.ol-top) > :nth-child(3) { animation-delay: .1s; } .adm-shell .ol-main > :not(.ol-top) > :nth-child(4) { animation-delay: .15s; } .adm-shell .ol-main > :not(.ol-top) > :nth-child(n+5) { animation-delay: .2s; }
+.adm-shell button, .adm-shell .ol-btn { transition: transform .25s var(--ease), background-color .2s ease, box-shadow .25s var(--ease); }
+.adm-shell button:active:not(:disabled) { transform: scale(.97); }
+html.theming .adm-shell *, html.theming .adm-shell { transition: background-color .35s ease, color .35s ease, border-color .35s ease !important; }
+@media (prefers-reduced-motion: reduce) { .adm-shell *, .adm-shell *::before { animation: none !important; transition: none !important; } }
+
+/* Admin sign-in, two-step and no-access screens */
+.adm:not(:has(> .adm-shell)) { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: radial-gradient(640px 420px at 85% 0%, rgba(201, 183, 253, .7), transparent 65%), radial-gradient(520px 380px at 0% 100%, rgba(188, 186, 252, .55), transparent 65%), var(--ol-bg, #f5f2ff); }
+.adm .card2 { width: min(440px, 100%); display: grid; gap: 14px; padding: 32px; border-radius: 26px; background: linear-gradient(180deg, #ffffff 0%, #f8f5ff 100%); border: 1px solid rgba(70, 55, 140, .12);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 1px rgba(40, 30, 110, .07), 0 8px 16px -6px rgba(40, 30, 110, .14), 0 36px 60px -26px rgba(91, 69, 224, .45); animation: ol-rise .7s cubic-bezier(.22, .9, .28, 1) both; }
+.adm .card2 h1 { font-size: 28px; margin: 0; letter-spacing: -.02em; }
+.adm .card2 .muted { margin: 0; color: #5a5778; font-size: 14px; }
+.adm .adm-brand { display: block; width: 64px; filter: drop-shadow(0 12px 14px rgba(43, 36, 102, .35)); }
+@media (prefers-color-scheme: dark) { .adm:not(:has(> .adm-shell)) { background: radial-gradient(640px 420px at 85% 0%, rgba(106, 88, 240, .4), transparent 65%), #14122b; } .adm .card2 { background: linear-gradient(180deg, #27235a, #1e1b3f); border-color: rgba(255, 255, 255, .12); color: #eeebff; } .adm .card2 .muted { color: #b4b0d8; } }
+@media (prefers-reduced-motion: reduce) { .adm .card2 { animation: none; } }

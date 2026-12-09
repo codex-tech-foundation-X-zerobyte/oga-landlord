@@ -3,6 +3,7 @@ import { Link, NavLink } from "react-router-dom";
 import { Icon, type IconName } from "../components/Icons";
 import { LogoMark } from "../components/Logo";
 import { useAuth } from "./AuthProvider";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { Avatar } from "./ui";
 
 export interface NavItem {
@@ -40,6 +41,7 @@ export function Shell({ items, manage = [], children }: { items: readonly NavIte
           ))}
         </nav>
         <div className="sidefoot">
+          <ThemeToggle labelled />
           <NavLink to="/app/settings" className="navlink"><Icon name="settings" size={20} />Settings</NavLink>
           <div className="who">
             <Avatar name={name} />
@@ -51,6 +53,7 @@ export function Shell({ items, manage = [], children }: { items: readonly NavIte
       <header className="mtop">
         <Brand />
         <span className="mtop-actions">
+          <ThemeToggle />
           <Link to="/app/settings" className="iconbtn" aria-label="Settings"><Icon name="settings" size={20} /></Link>
           <Link to="/app/settings" aria-label="Your account"><Avatar name={name} size="sm" /></Link>
         </span>

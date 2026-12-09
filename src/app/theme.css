@@ -1,7 +1,7 @@
 /* Soft lavender theme for the signed-in app. Loaded after app.css, so it only has to restate what changes. */
 .ap {
   --bg: #f5f2ff; --sf: #ffffff; --ink: #1e1a3c; --mut: #5a5778; --ln: rgba(70, 55, 140, .13);
-  --ac: #5b45e0; --fg: #1d7757; --deep: #3b2fa8; --br: #8b7cf6; --gold: #e8b04b; --on: #ffffff;
+  --ac: #5b45e0; --fg: #1d7757; --deep: #3b2fa8; --br: #8b7cf6; --gold: #9787e8; --on: #ffffff;
   --rad: 14px; --shadow: 0 1px 2px rgba(60, 45, 130, .06), 0 10px 28px -14px rgba(60, 45, 130, .22);
   --soft: #ece7ff; --soft2: #c9b7fd; --accent-fill: #bcbafc;
   --side-bg: linear-gradient(185deg, #ebe5ff 0%, #d8ccfd 100%); --side-ink: #2a2460; --side-mut: #5b5390;
@@ -11,7 +11,7 @@
   background: var(--bg); font-family: var(--sans); line-height: 1.5; -webkit-font-smoothing: antialiased;
 }
 @media (prefers-color-scheme: dark) {
-  .ap {
+:root:not([data-theme="light"]) .ap {
     --bg: #14122b; --sf: #1e1b3f; --ink: #eeebff; --mut: #b4b0d8; --ln: rgba(255, 255, 255, .12);
     --ac: #a99dff; --fg: #6fd4aa; --deep: #6a58f0; --br: #a99dff; --on: #14122b;
     --shadow: 0 10px 28px -14px rgba(0, 0, 0, .6); --soft: #2a2660; --soft2: #4a3f9a; --accent-fill: #6a58f0;
@@ -19,6 +19,13 @@
     --side-act: rgba(255, 255, 255, .14); --side-act-ink: #ffffff; --side-hover: rgba(255, 255, 255, .08);
   }
 }
+:root[data-theme="dark"] .ap {
+    --bg: #14122b; --sf: #1e1b3f; --ink: #eeebff; --mut: #b4b0d8; --ln: rgba(255, 255, 255, .12);
+    --ac: #a99dff; --fg: #6fd4aa; --deep: #6a58f0; --br: #a99dff; --on: #14122b;
+    --shadow: 0 10px 28px -14px rgba(0, 0, 0, .6); --soft: #2a2660; --soft2: #4a3f9a; --accent-fill: #6a58f0;
+    --side-bg: linear-gradient(185deg, #2a2560 0%, #1a1740 100%); --side-ink: #eeebff; --side-mut: #b4b0d8;
+    --side-act: rgba(255, 255, 255, .14); --side-act-ink: #ffffff; --side-hover: rgba(255, 255, 255, .08);
+  }
 .ap h1, .ap h2, .ap .sc strong, .ap .banner .big, .ap .banner .chip b { font-family: var(--sans); letter-spacing: -.02em; font-weight: 700; }
 .ap h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
 .ap h2 { font-size: 18px; font-weight: 650; }
@@ -33,12 +40,18 @@
 .ap a.card, .ap a.sc, .ap a.rowcard, .ap button.card { transition: transform .15s ease-out; color: var(--ink); }
 .ap a.card:hover, .ap a.sc:hover, .ap a.rowcard:hover, .ap button.card:hover { transform: translateY(-2px); border-color: var(--soft2); }
 .ap .sc strong { font-size: 30px; }
-.ap .sic.red { background: #ffe6ee; color: #b4234f; } .ap .sic.gold { background: #fff0cf; color: #8a5a06; }
-.ap .sic.green { background: #dcf5ea; color: #17694d; } .ap .sic.blue { background: var(--soft); color: #4a37c9; }
+.ap .sic.red { background: #ffe6ee; color: #b42340; } .ap .sic.gold { background: #e6e1ff; color: #210d8a; }
+.ap .sic.green { background: #dcf5ea; color: #291f69; } .ap .sic.blue { background: var(--soft); color: #4a37c9; }
 @media (prefers-color-scheme: dark) {
-  .ap .sic.red { background: #4a1f33; color: #ff9db9; } .ap .sic.gold { background: #4a3a14; color: #f5cf7a; }
-  .ap .sic.green { background: #173d31; color: #7fe0b6; } .ap .sic.blue { background: #2f2a6e; color: #c3baff; }
+:root:not([data-theme="light"]) .ap .sic.red { background: #4a1f33; color: #ff9db1; }
+:root:not([data-theme="light"]) .ap .sic.gold { background: #1f174a; color: #b5a9f5; }
+:root:not([data-theme="light"]) .ap .sic.green { background: #1f1b3d; color: #7fe0b6; }
+:root:not([data-theme="light"]) .ap .sic.blue { background: #2f2a6e; color: #c3baff; }
 }
+:root[data-theme="dark"] .ap .sic.red { background: #4a1f33; color: #ff9db1; }
+:root[data-theme="dark"] .ap .sic.gold { background: #1f174a; color: #b5a9f5; }
+:root[data-theme="dark"] .ap .sic.green { background: #1f1b3d; color: #7fe0b6; }
+:root[data-theme="dark"] .ap .sic.blue { background: #2f2a6e; color: #c3baff; }
 
 /* Buttons and fields */
 .ap .bt { border-radius: 999px; border: 1px solid var(--ln); background: var(--sf); color: var(--ink); font-weight: 600; transition: transform .15s ease-out; box-shadow: none; }
@@ -78,7 +91,7 @@
 .ap .banner .chip { background: rgba(255, 255, 255, .55); border: 1px solid rgba(255, 255, 255, .7); border-radius: 16px; }
 .ap .banner .chip:hover { background: rgba(255, 255, 255, .8); }
 .ap .banner .chip .sic { background: #fff; color: #4a37c9; }
-.ap .banner .chip.hot .sic { background: #ffe6ee; color: #b4234f; }
+.ap .banner .chip.hot .sic { background: #ffe6ee; color: #b42340; }
 .ap .banner .pbar .bg { fill: rgba(30, 26, 60, .14); } .ap .banner .pbar .fg { fill: #3b2fa8; }
 
 /* New pages: Menu and Settings */
@@ -91,11 +104,19 @@
 .ap .pcard .grow span { color: var(--mut); font-size: 14px; }
 .ap .whocard { background: linear-gradient(150deg, #ebe5ff, #d8ccfd); border-color: transparent; color: #1e1a3c; }
 .ap .whocard .grow span { color: #4a4580; }
-@media (prefers-color-scheme: dark) { .ap .whocard { background: linear-gradient(150deg, #2a2560, #3a3290); color: #fff; } .ap .whocard .grow span { color: #d6d1ff; } }
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) .ap .whocard { background: linear-gradient(150deg, #2a2560, #3a3290); color: #fff; }
+:root:not([data-theme="light"]) .ap .whocard .grow span { color: #d6d1ff; }
+}
+:root[data-theme="dark"] .ap .whocard { background: linear-gradient(150deg, #2a2560, #3a3290); color: #fff; }
+:root[data-theme="dark"] .ap .whocard .grow span { color: #d6d1ff; }
 .ap .menubtn { font: inherit; text-align: left; cursor: pointer; width: 100%; }
 .ap .setcard { display: grid; gap: 14px; } .ap .setcard h2 { margin: 0; }
 .ap .idcard { background: linear-gradient(150deg, #ebe5ff, #e2daff); border-color: transparent; }
-@media (prefers-color-scheme: dark) { .ap .idcard { background: var(--sf); border-color: var(--ln); } }
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) .ap .idcard { background: var(--sf); border-color: var(--ln); }
+}
+:root[data-theme="dark"] .ap .idcard { background: var(--sf); border-color: var(--ln); }
 .ap .cid { font: 700 28px var(--mono); letter-spacing: .08em; color: var(--ac); }
 
 /* Phone: header, tabs, page entrance */
@@ -117,7 +138,7 @@
 .ap .panelcard > header a { color: var(--ac); font-weight: 600; text-decoration: none; }
 .ap .panelcard .rowcard { border-radius: 0; border-width: 1px 0 0; box-shadow: none; }
 .ap .av { border-radius: 50%; }
-.ap .av1 { background: #ffe6ee; color: #a3204a; } .ap .av2 { background: #fff0cf; color: #7a4f05; } .ap .av3 { background: #dcf5ea; color: #17694d; }
+.ap .av1 { background: #ffe6ee; color: #a3203a; } .ap .av2 { background: #e6e1ff; color: #1d0b7a; } .ap .av3 { background: #dcf5ea; color: #291f69; }
 .ap .av4 { background: #e3e8ff; color: #2f4bb8; } .ap .av5 { background: #ece7ff; color: #4a37c9; } .ap .av6 { background: #d9f2f4; color: #17666d; }
 .ap .pcard .grow strong, .ap .pcard strong { color: inherit; font-size: 16px; }
 .ap .pcard .grow span { color: var(--mut); }
@@ -125,4 +146,65 @@
 .ap .page.narrow { max-width: 860px; }
 .ap .pcard .grow strong { color: var(--ink); }
 .ap .whocard .grow strong { color: #1e1a3c; }
-@media (prefers-color-scheme: dark) { .ap .whocard .grow strong { color: #fff; } }
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) .ap .whocard .grow strong { color: #fff; }
+}
+:root[data-theme="dark"] .ap .whocard .grow strong { color: #fff; }
+.authside h2 em { color: #c9b7fd; font-style: normal; }
+
+/* ---------- Depth: raised surfaces, pressable buttons, glossy highlights ---------- */
+.themecorner { position: fixed; top: 14px; right: 14px; z-index: 40; }
+.themecorner .iconbtn { background: var(--sf); border: 1px solid var(--ln); box-shadow: var(--hi), var(--d2); }
+.ap { --hi: inset 0 1px 0 rgba(255, 255, 255, .95); --surf: linear-gradient(180deg, #ffffff 0%, #f8f5ff 100%);
+  --d1: 0 1px 1px rgba(40, 30, 110, .07), 0 6px 12px -4px rgba(40, 30, 110, .12), 0 22px 40px -16px rgba(40, 30, 110, .30), 0 40px 70px -36px rgba(91, 69, 224, .40);
+  --d2: 0 1px 1px rgba(40, 30, 110, .08), 0 8px 16px -6px rgba(40, 30, 110, .25); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ap { --hi: inset 0 1px 0 rgba(255, 255, 255, .10); --surf: linear-gradient(180deg, #27235a 0%, #1e1b3f 100%); --d1: 0 1px 1px rgba(0, 0, 0, .4), 0 10px 20px -8px rgba(0, 0, 0, .6), 0 30px 50px -24px rgba(0, 0, 0, .7); --d2: 0 8px 16px -6px rgba(0, 0, 0, .6); } }
+:root[data-theme="dark"] .ap { --hi: inset 0 1px 0 rgba(255, 255, 255, .10); --surf: linear-gradient(180deg, #27235a 0%, #1e1b3f 100%); --d1: 0 1px 1px rgba(0, 0, 0, .4), 0 10px 20px -8px rgba(0, 0, 0, .6), 0 30px 50px -24px rgba(0, 0, 0, .7); --d2: 0 8px 16px -6px rgba(0, 0, 0, .6); }
+.ap .card, .ap .sc, .ap .rowcard { background: var(--surf); box-shadow: var(--hi), var(--d1); }
+.ap .panelcard .rowcard { box-shadow: none; background: transparent; }
+.ap a.card:hover, .ap a.sc:hover, .ap button.card:hover { transform: perspective(900px) translateY(-5px) rotateX(2.5deg); box-shadow: var(--hi), 0 2px 2px rgba(40, 30, 110, .08), 0 14px 22px -6px rgba(40, 30, 110, .22), 0 36px 60px -22px rgba(91, 69, 224, .5); }
+.ap .bt { box-shadow: var(--hi), 0 3px 0 rgba(70, 55, 140, .16), 0 8px 14px -6px rgba(40, 30, 110, .22); }
+.ap .bt.dark, .ap .bt.gold { background: linear-gradient(180deg, #5846d6 0%, #3b2fa8 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 4px 0 #241d6e, 0 14px 22px -8px rgba(43, 36, 102, .75); }
+.ap .bt:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 1px 0 #241d6e; }
+.ap .sic { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), 0 8px 12px -6px rgba(60, 45, 130, .45); border-radius: 14px; }
+.ap .navlink.active { box-shadow: var(--hi), 0 2px 0 rgba(70, 55, 140, .12), 0 10px 18px -8px rgba(59, 47, 168, .55); }
+.ap .side { box-shadow: 8px 0 30px -18px rgba(59, 47, 168, .5), inset -1px 0 0 rgba(255, 255, 255, .5); }
+.ap .banner { position: relative; overflow: hidden; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 2px 2px rgba(40, 30, 110, .1), 0 30px 50px -22px rgba(91, 69, 224, .75); }
+.ap .banner::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(520px 220px at 12% -12%, rgba(255, 255, 255, .6), transparent 62%), radial-gradient(340px 260px at 100% 120%, rgba(91, 69, 224, .28), transparent 70%); }
+.ap .banner > * { position: relative; z-index: 1; }
+.ap .banner .chip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 14px 22px -12px rgba(59, 47, 168, .6); transition: transform .15s ease-out; }
+.ap .banner .chip:hover { transform: translateY(-3px); }
+.ap .setup, .ap .idcard { box-shadow: var(--hi), var(--d1); }
+.ap .authside { box-shadow: inset -1px 0 0 rgba(255, 255, 255, .15), 18px 0 50px -20px rgba(20, 12, 80, .6); }
+@media (prefers-reduced-motion: reduce) { .ap .card:hover, .ap .bt:active { transform: none !important; } }
+.ap .sidefoot .themebtn { width: auto; height: auto; border-radius: 14px; border: 0; background: transparent; box-shadow: none; display: flex; place-items: initial; color: var(--side-mut); text-align: left; font: inherit; font-weight: 600; cursor: pointer; }
+.ap .sidefoot .themebtn:hover { background: var(--side-hover); color: var(--side-ink); }
+.ap .mtop .themebtn { border: 0; }
+
+/* ---------- Motion for the signed-in app ---------- */
+:root { --ease: cubic-bezier(.22, .9, .28, 1); }
+html.theming *, html.theming *::before, html.theming *::after { transition: background-color .35s ease, color .35s ease, border-color .35s ease, box-shadow .35s ease !important; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+.ap .page { animation: none; }
+.ap .page > *, .ap .sgrid > *, .ap .cols2 > *, .ap .linkgrid > *, .ap .menugroup { animation: rise .55s var(--ease) both; }
+.ap .page > :nth-child(2) { animation-delay: .05s; } .ap .page > :nth-child(3) { animation-delay: .1s; } .ap .page > :nth-child(4) { animation-delay: .15s; } .ap .page > :nth-child(5) { animation-delay: .2s; } .ap .page > :nth-child(n+6) { animation-delay: .25s; }
+.ap .sgrid > :nth-child(2), .ap .cols2 > :nth-child(2), .ap .linkgrid > :nth-child(2) { animation-delay: .08s; } .ap .sgrid > :nth-child(3), .ap .linkgrid > :nth-child(3) { animation-delay: .16s; } .ap .linkgrid > :nth-child(n+4) { animation-delay: .24s; }
+.ap .banner .chip { animation: pop .6s var(--ease) .25s both; } .ap .banner .chip + .chip { animation-delay: .35s; }
+.ap .card, .ap .sc, .ap .rowcard, .ap .bt, .ap .navlink, .ap .tab, .ap .chip { transition: transform .35s var(--ease), box-shadow .35s var(--ease), background-color .2s ease, color .2s ease, border-color .2s ease; }
+.ap .rowcard:hover { background: var(--soft); }
+.ap .navlink:hover { transform: translateX(3px); } .ap .navlink.active:hover { transform: none; }
+.ap .tab:active { transform: scale(.92); }
+.ap .iconbtn, .ap .themebtn { width: 44px; height: 44px; border-radius: 14px; transition: transform .25s var(--ease); } .ap .iconbtn:hover { transform: rotate(14deg) scale(1.05); } .ap .iconbtn:active { transform: scale(.92); }
+.ap .themecorner .iconbtn { border-radius: 50%; }
+.ap .sidefoot .themebtn { width: auto; height: auto; }
+.ap .bt[aria-busy="true"], .ap .bt:disabled { pointer-events: none; }
+.ap .bt[aria-busy="true"] { opacity: .8; }
+.ap .banner .pbar .fg { transform-origin: left; animation: fill 1.1s var(--ease) .3s both; } @keyframes fill { from { transform: scaleX(0); } }
+.ap .authside, .ap .authpane { animation: rise .7s var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .ap *, .ap *::before, .ap *::after { animation: none !important; transition: none !important; } }
+
+.ap .authside { position: relative; overflow: hidden; background: radial-gradient(520px 420px at 90% 0%, rgba(201, 183, 253, .35), transparent 65%), linear-gradient(165deg, #4b3ccc 0%, #3b2fa8 45%, #2b2466 100%); }
+.ap .authside::before { content: ""; position: absolute; right: -90px; bottom: -110px; width: 360px; height: 360px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 30% 26%, #fff 0%, #cfc3ff 24%, #7c6cf2 62%, #3b2fa8 100%); opacity: .5; box-shadow: inset -30px -40px 80px rgba(20, 12, 80, .5); animation: pop .9s var(--ease) both; }
+.ap .authside::after { content: ""; position: absolute; right: 12%; top: 11%; width: 90px; height: 90px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 30% 26%, #fff 0%, #cfc3ff 40%, #7c6cf2 100%); opacity: .55; box-shadow: inset -10px -14px 26px rgba(43, 36, 102, .45), 0 18px 24px -12px rgba(20, 12, 80, .6); animation: pop .9s var(--ease) .2s both; }
+.ap .authside > * { position: relative; z-index: 1; }

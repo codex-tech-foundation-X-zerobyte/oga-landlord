@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { Icon } from "./components/Icons";
 import { LogoMark } from "./components/Logo";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { Stage } from "./components/Stage";
 import { Details, Faq, Footer, HowItWorks, Marquee, Pricing, Privacy, Views } from "./components/Sections";
 import { useReveal } from "./hooks/useReveal";
@@ -19,6 +20,7 @@ function Landing() {
             <a href="#pricing">Pricing</a>
             <a href="#faq">FAQ</a>
             <Link className="login" to="/login">Log in</Link>
+            <ThemeToggle />
             <Link className="bt dark" to="/signup">Get started</Link>
           </nav>
         </div>

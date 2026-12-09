@@ -127,7 +127,9 @@ function SignIn({ onDone }: { onDone: () => void }) {
 
   return (
     <form className="card2" onSubmit={submit}>
+      <span className="adm-brand"><LogoMark size={64} /></span>
       <h1>Admin sign-in</h1>
+      <p className="muted">For administrators only. Landlords, agents and tenants sign in on the main log in page.</p>
       <label>Email<input name="email" type="email" autoComplete="username" required /></label>
       <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
       <button className="bt dark" type="submit" disabled={busy}>Sign in</button>
@@ -178,6 +180,7 @@ function Mfa({ mode, onDone, onCancel }: { mode: "enroll" | "verify"; onDone: ()
   return (
     <form className="card2" onSubmit={submit}>
       <h1>{mode === "enroll" ? "Set up two-step sign-in" : "Enter your code"}</h1>
+      {mode === "enroll" && <p className="muted">This page is for administrators only. Setting up two-step sign-in does not make an account an administrator; the owner has to add it to the admin list.</p>}
       {mode === "enroll" && qr && (
         <>
           <p>Scan this with an authenticator app (Google Authenticator, Authy or 1Password), then enter the 6-digit code.</p>

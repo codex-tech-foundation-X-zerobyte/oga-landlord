@@ -99,7 +99,7 @@ export class Page {
     const w = textWidth(s, o.size, bold);
     let cx = o.align === "right" ? x - w : x;
     const font = bold ? "F2" : "F1";
-    const color = hex(o.color ?? "#17120e");
+    const color = hex(o.color ?? "#100e17");
     let chunk = "";
     const flush = () => {
       if (!chunk) return;
@@ -113,8 +113,8 @@ export class Page {
       this.ops.push(`BT /F2 ${n(o.size)} Tf ${color} rg ${n(cx)} ${n(y)} Td (N) Tj ET`);
       const nw = (722 * o.size) / 1000;
       const sw = Math.max(0.6, o.size / 18);
-      this.line(cx - o.size * 0.05, y + o.size * 0.26, cx + nw + o.size * 0.05, y + o.size * 0.26, o.color ?? "#17120e", sw);
-      this.line(cx - o.size * 0.05, y + o.size * 0.42, cx + nw + o.size * 0.05, y + o.size * 0.42, o.color ?? "#17120e", sw);
+      this.line(cx - o.size * 0.05, y + o.size * 0.26, cx + nw + o.size * 0.05, y + o.size * 0.26, o.color ?? "#100e17", sw);
+      this.line(cx - o.size * 0.05, y + o.size * 0.42, cx + nw + o.size * 0.05, y + o.size * 0.42, o.color ?? "#100e17", sw);
       cx += (790 * o.size) / 1000;
     }
     flush();
@@ -184,27 +184,27 @@ export function buildReceiptPdf(r: ReceiptPdf): Uint8Array<ArrayBuffer> {
   const M = 48;
   const W = PAGE.w - M * 2;
   // header band
-  p.rect(0, PAGE.h - 128, PAGE.w, 128, "#3b2619");
+  p.rect(0, PAGE.h - 128, PAGE.w, 128, "#201b3b");
   p.logo(M, PAGE.h - 96, 64);
-  p.text(M + 80, PAGE.h - 62, "RECEIPT", { size: 22, bold: true, color: "#fbf6ea" });
-  p.text(M + 80, PAGE.h - 84, pdfSafe(r.landlordName), { size: 11, color: "#d9cfba" });
-  p.text(PAGE.w - M, PAGE.h - 66, r.receiptNo, { size: 20, bold: true, color: "#d9a94f", align: "right" });
-  p.text(PAGE.w - M, PAGE.h - 86, `Issued ${r.issuedOn}`, { size: 10, color: "#d9cfba", align: "right" });
+  p.text(M + 80, PAGE.h - 62, "RECEIPT", { size: 22, bold: true, color: "#eeecfb" });
+  p.text(M + 80, PAGE.h - 84, pdfSafe(r.landlordName), { size: 11, color: "#c9c6d9" });
+  p.text(PAGE.w - M, PAGE.h - 66, r.receiptNo, { size: 20, bold: true, color: "#9283d9", align: "right" });
+  p.text(PAGE.w - M, PAGE.h - 86, `Issued ${r.issuedOn}`, { size: 10, color: "#c9c6d9", align: "right" });
 
   // amount
   let y = PAGE.h - 190;
-  p.text(M, y + 30, "AMOUNT RECEIVED", { size: 9, bold: true, color: "#6a6256" });
-  p.text(M, y, r.amount, { size: 34, bold: true, color: "#3b2619" });
+  p.text(M, y + 30, "AMOUNT RECEIVED", { size: 9, bold: true, color: "#5a576a" });
+  p.text(M, y, r.amount, { size: 34, bold: true, color: "#201b3b" });
   y -= 22;
-  p.line(M, y, M + W, y, "#e2dac8", 1);
+  p.line(M, y, M + W, y, "#d5d2e2", 1);
 
   const row = (label: string, value: string) => {
     y -= 26;
-    p.text(M, y, label.toUpperCase(), { size: 8.5, bold: true, color: "#6a6256" });
+    p.text(M, y, label.toUpperCase(), { size: 8.5, bold: true, color: "#5a576a" });
     const lines = wrap(pdfSafe(value), 12, W - 150);
-    lines.forEach((ln, i) => p.text(M + 150, y - i * 15, ln, { size: 12, color: "#17120e" }));
+    lines.forEach((ln, i) => p.text(M + 150, y - i * 15, ln, { size: 12, color: "#100e17" }));
     y -= (lines.length - 1) * 15 + 8;
-    p.line(M, y, M + W, y, "#efe8d8", 0.6);
+    p.line(M, y, M + W, y, "#dedaef", 0.6);
   };
   row("Received from", r.tenantName);
   row("For", `${r.forLabel}${r.place ? `, ${r.place}` : ""}`);
@@ -215,6 +215,6 @@ export function buildReceiptPdf(r: ReceiptPdf): Uint8Array<ArrayBuffer> {
   if (r.remaining) row("Still owed on this charge", r.remaining);
   row("Received by", r.receivedBy);
 
-  p.text(M, 56, "This receipt was made with Oga Landlord.", { size: 9, color: "#8a8174" });
+  p.text(M, 56, "This receipt was made with Oga Landlord.", { size: 9, color: "#79758a" });
   return buildPdf(p, `${r.receiptNo} - ${r.tenantName}`);
 }

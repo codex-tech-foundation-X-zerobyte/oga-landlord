@@ -143,7 +143,7 @@ const M = 56;
 const W = PAGE.w - M * 2;
 const TOP = PAGE.h - 84;
 const BOTTOM = 84;
-const INK = "#17120e", MUTED = "#6a6256", BROWN = "#3b2619";
+const INK = "#100e17", MUTED = "#5a576a", BROWN = "#201b3b";
 
 /** Lays the agreement out on A4 pages: title, clauses, a signature block that is never split from the end, page numbers. */
 export function buildAgreementPdf(a: AgreementPdf): Uint8Array<ArrayBuffer> {
@@ -156,7 +156,7 @@ export function buildAgreementPdf(a: AgreementPdf): Uint8Array<ArrayBuffer> {
   const titleLines = wrap(pdfSafe(a.title).toUpperCase(), 17, W, true);
   titleLines.forEach((ln, i) => p.text(M, y - i * 22, ln, { size: 17, bold: true, color: BROWN }));
   y -= titleLines.length * 22 + 6;
-  p.line(M, y, M + W, y, "#e2dac8", 1);
+  p.line(M, y, M + W, y, "#d5d2e2", 1);
   y -= 26;
 
   const SIGNATURE_H = 190;
@@ -212,8 +212,8 @@ export function buildAgreementPdf(a: AgreementPdf): Uint8Array<ArrayBuffer> {
     pg.logo(M, PAGE.h - 47, 20);
     pg.text(M + 28, PAGE.h - 40, pdfSafe(a.place), { size: 8.5, color: MUTED });
     pg.text(PAGE.w - M, PAGE.h - 40, "Tenancy agreement", { size: 8.5, color: MUTED, align: "right" });
-    pg.line(M, PAGE.h - 48, M + W, PAGE.h - 48, "#efe8d8", 0.6);
-    pg.line(M, 62, M + W, 62, "#efe8d8", 0.6);
+    pg.line(M, PAGE.h - 48, M + W, PAGE.h - 48, "#dedaef", 0.6);
+    pg.line(M, 62, M + W, 62, "#dedaef", 0.6);
     pg.text(M, 46, `Template version ${a.templateVersion}, reviewed ${pdfSafe(a.reviewedOn)}. Made with Oga Landlord.`, { size: 7.5, color: MUTED });
     pg.text(M, 36, "Both parties should read and understand this agreement before signing. It is not a substitute for advice from your own lawyer.", { size: 7.5, color: MUTED });
     pg.text(PAGE.w - M, 46, `Page ${i + 1} of ${total}`, { size: 8.5, color: MUTED, align: "right" });

@@ -1,3 +1,4 @@
+import { ThemeToggle } from "../../components/ThemeToggle";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/Icons";
@@ -10,6 +11,7 @@ import { supabase } from "../supabase";
 function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="ap authsplit">
+      <span className="themecorner"><ThemeToggle /></span>
       <aside className="authside">
         <Link className="authcrest" to="/" aria-label="Oga Landlord home"><LogoCrest size={200} /></Link>
         <div>
