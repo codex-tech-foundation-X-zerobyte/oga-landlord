@@ -272,3 +272,20 @@ html.theming *, html.theming *::before, html.theming *::after { transition: back
 .ap .navhead { text-align: left; }
 .ap.shell.collapsed .navlink { gap: 0; }
 .ap .sidenav { align-items: stretch; } .ap .navhead { align-self: stretch; }
+
+/* ---------- Login and sign-up: entrance and floating spheres ---------- */
+@keyframes orbfloat { from { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(-12px, -20px, 0) scale(1.03); } to { transform: translate3d(8px, 12px, 0) scale(.98); } }
+@keyframes slidein { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+.ap .authside::before { animation: pop .9s var(--ease) both, orbfloat 10s ease-in-out 1s infinite alternate; }
+.ap .authside::after { animation: pop .9s var(--ease) .2s both, orbfloat 6.5s ease-in-out 1.2s infinite alternate-reverse; }
+.ap .authcrest { display: inline-block; animation: rise .8s var(--ease) both, orbfloat 8s ease-in-out 1s infinite alternate; transition: transform .4s var(--ease); } .ap .authcrest:hover { transform: rotate(-4deg) scale(1.04); }
+.ap .authside h2, .ap .authside p { animation: rise .7s var(--ease) .15s both; }
+.ap .authside li { animation: slidein .6s var(--ease) both; } .ap .authside li:nth-child(1) { animation-delay: .3s; } .ap .authside li:nth-child(2) { animation-delay: .4s; } .ap .authside li:nth-child(3) { animation-delay: .5s; }
+.ap .authside li .sic { transition: transform .35s var(--ease); } .ap .authside li:hover .sic { transform: scale(1.12) rotate(-6deg); }
+.ap .auth { animation: rise .7s var(--ease) .1s both; }
+.ap .auth > * { animation: rise .55s var(--ease) both; }
+.ap .auth > :nth-child(2) { animation-delay: .18s; } .ap .auth > :nth-child(3) { animation-delay: .24s; } .ap .auth > :nth-child(4) { animation-delay: .3s; } .ap .auth > :nth-child(5) { animation-delay: .36s; } .ap .auth > :nth-child(n+6) { animation-delay: .42s; }
+.ap .auth form > * { animation: rise .5s var(--ease) both; } .ap .auth form > :nth-child(2) { animation-delay: .06s; } .ap .auth form > :nth-child(3) { animation-delay: .12s; } .ap .auth form > :nth-child(4) { animation-delay: .18s; } .ap .auth form > :nth-child(5) { animation-delay: .24s; } .ap .auth form > :nth-child(n+6) { animation-delay: .3s; }
+.ap input, .ap select, .ap textarea { transition: box-shadow .25s var(--ease), border-color .2s ease, background-color .2s ease; }
+.ap input:focus, .ap select:focus, .ap textarea:focus { border-color: var(--ac); box-shadow: 0 0 0 4px rgba(139, 124, 246, .25); }
+@media (prefers-reduced-motion: reduce) { .ap .authside::before, .ap .authside::after, .ap .authcrest, .ap .auth, .ap .auth > *, .ap .auth form > *, .ap .authside li, .ap .authside h2, .ap .authside p { animation: none !important; } }

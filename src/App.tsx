@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { Icon } from "./components/Icons";
 import { LogoMark } from "./components/Logo";
+import { PageTransitions } from "./components/PageTransitions";
 import { Legal } from "./legal/Legal";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { Stage } from "./components/Stage";
@@ -82,6 +83,7 @@ const AppRoutes = lazy(() => import("./app/AppRoutes"));
 export function App() {
   return (
     <BrowserRouter>
+      <PageTransitions />
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Landing />} />

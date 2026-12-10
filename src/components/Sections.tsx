@@ -140,11 +140,27 @@ export function Pricing() {
 export function Faq() {
   return (
     <section className="sec nt" id="faq">
-      <div className="wrap">
-        <div className="hd rv"><p className="eyebrow">Questions</p><h2>Good to <em>know.</em></h2></div>
-        <div className="faq rv">
-          {FAQ.map((f) => (
-            <details key={f.q}><summary>{f.q}</summary><p>{f.a}</p></details>
+      <div className="wrap faqgrid">
+        <div className="faqintro rv">
+          <p className="eyebrow">Questions</p>
+          <h2>Good to <em>know.</em></h2>
+          <p className="lead">Short answers to what landlords, agents and tenants ask us most.</p>
+          <div className="faqhelp">
+            <b>Still have a question?</b>
+            <p>Reach us on any Sephry Tech channel and we will reply.</p>
+            <div className="faqlinks">
+              <a href={LINKS.x} target="_blank" rel="noopener noreferrer">X</a>
+              <a href={LINKS.tiktok} target="_blank" rel="noopener noreferrer">TikTok</a>
+              <a href={LINKS.whatsappChannel} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            </div>
+          </div>
+        </div>
+        <div className="faqlist rv">
+          {FAQ.map((f, i) => (
+            <details key={f.q} className="faqitem" name="faq">
+              <summary><span className="faqnum">{i + 1}</span><span className="faqq">{f.q}</span><span className="faqplus" aria-hidden="true" /></summary>
+              <div className="faqa"><p>{f.a}</p></div>
+            </details>
           ))}
         </div>
       </div>

@@ -729,5 +729,12 @@ html.theming .adm-shell *, html.theming .adm-shell { transition: background-colo
 .adm .card2 h1 { font-size: 28px; margin: 0; letter-spacing: -.02em; }
 .adm .card2 .muted { margin: 0; color: #5a5778; font-size: 14px; }
 .adm .adm-brand { display: block; width: 64px; filter: drop-shadow(0 12px 14px rgba(43, 36, 102, .35)); }
-@media (prefers-color-scheme: dark) { .adm:not(:has(> .adm-shell)) { background: radial-gradient(640px 420px at 85% 0%, rgba(106, 88, 240, .4), transparent 65%), #14122b; } .adm .card2 { background: linear-gradient(180deg, #27235a, #1e1b3f); border-color: rgba(255, 255, 255, .12); color: #eeebff; } .adm .card2 .muted { color: #b4b0d8; } }
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) .adm:not(:has(> .adm-shell)) { background: radial-gradient(640px 420px at 85% 0%, rgba(106, 88, 240, .4), transparent 65%), #14122b; }
+:root:not([data-theme="light"]) .adm .card2 { background: linear-gradient(180deg, #27235a, #1e1b3f); border-color: rgba(255, 255, 255, .12); color: #eeebff; }
+:root:not([data-theme="light"]) .adm .card2 .muted { color: #b4b0d8; }
+}
+:root[data-theme="dark"] .adm:not(:has(> .adm-shell)) { background: radial-gradient(640px 420px at 85% 0%, rgba(106, 88, 240, .4), transparent 65%), #14122b; }
+:root[data-theme="dark"] .adm .card2 { background: linear-gradient(180deg, #27235a, #1e1b3f); border-color: rgba(255, 255, 255, .12); color: #eeebff; }
+:root[data-theme="dark"] .adm .card2 .muted { color: #b4b0d8; }
 @media (prefers-reduced-motion: reduce) { .adm .card2 { animation: none; } }
