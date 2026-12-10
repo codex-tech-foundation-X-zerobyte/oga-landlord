@@ -178,6 +178,7 @@ if __name__ == "__main__":
             b = pw.chromium.launch()
             for w in widths:
                 ctx = b.new_context(viewport={"width": w, "height": 860 if w > 600 else 844}, device_scale_factor=1, color_scheme=os.environ.get("SCHEME", "light"))
+                if os.environ.get("INIT"): ctx.add_init_script(os.environ["INIT"])
                 if not os.environ.get("NOAUTH"): ctx.add_init_script("localStorage.setItem('ol-app-auth', %s);" % json.dumps(json.dumps(SESSION)))
                 ctx.route("https://mock.supabase.co/**", handle)
                 for path in paths:
@@ -185,7 +186,7 @@ if __name__ == "__main__":
                     pg.on("pageerror", lambda e: errs.append(str(e)[:160]))
                     pg.goto("http://127.0.0.1:4174" + path, wait_until="networkidle"); pg.wait_for_timeout(900)
                     name = f"{prefix}_{path.strip('/').replace('/','-') or 'root'}_{w}"
-                    pg.screenshot(path=f"{SHOTS}/{name}.png", full_page=True)
+                    pg.screenshot(path=f"{SHOTS}/{name}.png", full_page=not os.environ.get("VIEW"))
                     print("saved", name, "errors:", [e for e in errs][:2]); pg.close()
                 ctx.close()
             b.close()

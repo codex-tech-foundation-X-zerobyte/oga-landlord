@@ -87,14 +87,6 @@ export function Home() {
   }, [today]);
 
   const first = profile?.full_name.split(" ")[0] || "there";
-  const steps = [
-    { done: (d?.properties ?? 0) > 0, label: "Add your first property", hint: "Name and address", to: "/app/properties", icon: "building" as const },
-    { done: (d?.units ?? 0) > 0, label: "Add the flats or rooms in it", hint: "With the yearly rent", to: "/app/properties", icon: "door" as const },
-    { done: (d?.tenants ?? 0) > 0, label: "Add a tenant and their lease", hint: "Or import a spreadsheet", to: "/app/people/new", icon: "users" as const },
-    { done: (d?.payments ?? 0) > 0, label: "Record a rent payment", hint: "And send the receipt", to: "/app/money", icon: "receipt" as const },
-  ];
-  const doneCount = steps.filter((s) => s.done).length;
-  const setupDone = d !== null && doneCount === steps.length;
   const sum = d ? summarise(d.unpaid.map((r) => ({ dueDate: r.due_date, remainingKobo: r.remaining_kobo })), today) : null;
   const monthDue = d ? d.month.reduce((s, r) => s + r.amount_kobo, 0) : 0;
   const monthPaid = d ? d.month.reduce((s, r) => s + r.paid_kobo, 0) : 0;
@@ -141,30 +133,11 @@ export function Home() {
           <div><h2 className="nomt">Connect with a landlord</h2><p className="muted">You will see a landlord’s properties, tenants and rent here once they approve you.</p></div>
           <ol>
             <li><Link to="/app/connections"><span className="tick" aria-hidden="true"><Icon name="key" size={16} /></span><span>Ask a landlord for their Connect ID<small className="muted block">Then send them a request</small></span><Icon name="arrow" size={18} /></Link></li>
-            <li><Link to="/app/more"><span className="tick" aria-hidden="true"><Icon name="user" size={16} /></span><span>Or give them yours<small className="muted block">It is on your Account page</small></span><Icon name="arrow" size={18} /></Link></li>
+            <li><Link to="/app/settings"><span className="tick" aria-hidden="true"><Icon name="user" size={16} /></span><span>Or give them yours<small className="muted block">It is in Settings</small></span><Icon name="arrow" size={18} /></Link></li>
           </ol>
         </div>
       )}
 
-      {d && !setupDone && !isAgent && (
-        <div className="card setup">
-          <div className="head">
-            <div><h2 className="nomt">Get started</h2><p className="muted">{doneCount} of {steps.length} done. It takes about five minutes.</p></div>
-          </div>
-          <Bar percent={(doneCount / steps.length) * 100} label="Setup progress" />
-          <ol>
-            {steps.map((s) => (
-              <li key={s.label} className={s.done ? "done" : ""}>
-                <Link to={s.to}>
-                  <span className="tick" aria-hidden="true">{s.done && <Icon name="check" size={16} />}</span>
-                  <span>{s.label}<small className="muted block">{s.hint}</small></span>
-                  {!s.done && <Icon name="arrow" size={18} />}
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
 
       {d && sum && (
         <div className="banner">

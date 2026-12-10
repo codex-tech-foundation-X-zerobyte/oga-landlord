@@ -160,6 +160,7 @@ export function Privacy() {
         <p>When you create an account we collect your name, email address and, if you give it, your phone number, and whether you are a landlord, agent or tenant. As a landlord you also add properties, tenants and payments, which are yours.</p>
         <p>We use this information only to run Oga Landlord for you. We don’t sell your details. Each landlord can see only their own records, plus whatever they choose to share with an agent they connect. Your data is stored securely and is not visible to the public.</p>
         <p>You can ask us to remove your account and your data at any time through any of the Sephry Tech channels listed below.</p>
+        <p><Link to="/privacy">Read the full privacy policy</Link> · <Link to="/terms">Terms and conditions</Link></p>
       </div>
     </section>
   );
@@ -170,8 +171,8 @@ export function Footer() {
     <footer className="foot">
       <div className="wrap fgrid">
         <div><LogoCrest size={132} className="footcrest" /><p>Calm, respectful rent management for Nigerian landlords. Made in Enugu.</p></div>
-        <div><b>Product</b><a href="#how">How it works</a><a href="#details">Details</a><a href="#pricing">Pricing</a></div>
-        <div><b>Account</b><Link to="/signup">Create account</Link><Link to="/login">Log in</Link><a href="#faq">FAQ</a><a href="#privacy">Privacy notice</a></div>
+        <div><b>Product</b><a href="/#how">How it works</a><a href="/#details">Details</a><a href="/#pricing">Pricing</a></div>
+        <div><b>Account</b><Link to="/signup">Create account</Link><Link to="/login">Log in</Link><a href="/#faq">FAQ</a><Link to="/privacy">Privacy policy</Link></div>
         <div>
           <b>Follow Sephry Tech</b>
           <a href={LINKS.x} target="_blank" rel="noopener noreferrer">X (Twitter)</a>
@@ -179,7 +180,7 @@ export function Footer() {
           <a href={LINKS.whatsappChannel} target="_blank" rel="noopener noreferrer">WhatsApp channel</a>
         </div>
       </div>
-      <div className="wrap cp"><span>© 2026 Oga Landlord</span><span>Made in Enugu, Nigeria</span></div>
+      <div className="wrap cp"><span>© 2026 Oga Landlord</span><span className="legalnav"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/cookies">Cookies</Link><Link to="/copyright">Copyright</Link></span><span>Made in Enugu, Nigeria</span></div>
     </footer>
   );
 }

@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { Icon } from "./components/Icons";
 import { LogoMark } from "./components/Logo";
+import { Legal } from "./legal/Legal";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { Stage } from "./components/Stage";
 import { Details, Faq, Footer, HowItWorks, Marquee, Pricing, Privacy, Views } from "./components/Sections";
@@ -84,6 +85,10 @@ export function App() {
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Landing />} />
+          <Route path="/privacy" element={<Legal slug="privacy" />} />
+          <Route path="/terms" element={<Legal slug="terms" />} />
+          <Route path="/cookies" element={<Legal slug="cookies" />} />
+          <Route path="/copyright" element={<Legal slug="copyright" />} />
           <Route path="/admin/*" element={<AdminApp />} />
           <Route path="/*" element={<AppRoutes />} />
         </Routes>

@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { SetupChecklist } from "../SetupChecklist";
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../AuthProvider";
 import { friendlyError } from "../lib/errors";
@@ -50,6 +52,7 @@ export function Settings() {
   return (
     <section className="page narrow">
       <header className="pghead"><h1>Settings</h1><p className="muted">Your details, your Connect ID and your session.</p></header>
+      {profile.role === "landlord" && <SetupChecklist />}
 
       {profile.connect_id && (
         <div className="card idcard">
@@ -79,6 +82,12 @@ export function Settings() {
         <h2>Session</h2>
         <p className="muted">Signed in as {profile.full_name}. Sign out on a shared phone or computer.</p>
         <div className="row"><button className="bt" type="button" onClick={() => void signOut()}>Sign out</button></div>
+      </div>
+          <div className="card setcard">
+        <h2>About and legal</h2>
+        <div className="legallinks">
+          <Link to="/privacy">Privacy policy</Link><Link to="/terms">Terms and conditions</Link><Link to="/cookies">Cookies</Link><Link to="/copyright">Copyright</Link>
+        </div>
       </div>
     </section>
   );

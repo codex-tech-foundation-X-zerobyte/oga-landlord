@@ -4,7 +4,6 @@ import { AuthProvider, useAuth } from "./AuthProvider";
 import { Shell, type NavItem } from "./Shell";
 import { ClaimInvite, Forgot, Join, Login, Reset, Signup } from "./pages/AuthPages";
 import { Settings } from "./pages/Settings";
-import { Menu } from "./pages/Menu";
 import { Home } from "./landlord/Home";
 import { Agreement } from "./landlord/Agreement";
 import { Billing } from "./landlord/Billing";
@@ -33,7 +32,6 @@ const LANDLORD_NAV: readonly NavItem[] = [
   { to: "/app/properties", label: "Properties", icon: "building" },
   { to: "/app/people", label: "People", icon: "users" },
   { to: "/app/money", label: "Money", icon: "wallet" },
-  { to: "/app/more", label: "Menu", icon: "grid" },
 ];
 const LANDLORD_MANAGE: readonly NavItem[] = [
   { to: "/app/requests", label: "Repairs", icon: "alert" },
@@ -51,7 +49,6 @@ const TENANT_NAV: readonly NavItem[] = [
   { to: "/app", label: "Home", icon: "home", end: true },
   { to: "/app/payments", label: "Payments", icon: "receipt" },
   { to: "/app/requests", label: "Repairs", icon: "door" },
-  { to: "/app/more", label: "Menu", icon: "grid" },
 ];
 
 function Centered({ children }: { children: ReactNode }) {
@@ -78,7 +75,7 @@ function WorkApp({ agent }: { agent: boolean }) {
           <Route path="available" element={<Available />} />
           {agent ? <Route path="connections" element={<Connections />} /> : <Route path="agents" element={<Agents />} />}
           {!agent && <Route path="import" element={<ImportPage />} />}
-          <Route path="more" element={<Menu />} />
+          <Route path="more" element={<Navigate to="/app" replace />} />
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/app" replace />} />
         </Routes>
@@ -96,7 +93,7 @@ function TenantApp() {
         <Route path="payments" element={<TenantPayments />} />
         <Route path="requests" element={<TenantRequests />} />
         <Route path="receipts/:id" element={<TenantReceipt />} />
-        <Route path="more" element={<Menu />} />
+        <Route path="more" element={<Navigate to="/app" replace />} />
           <Route path="settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
       </Routes>

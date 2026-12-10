@@ -10,7 +10,7 @@ export function ThemeToggle({ labelled = false }: { labelled?: boolean }) {
   return (
     <button type="button" className={labelled ? "navlink themebtn" : "iconbtn themebtn"} aria-label={`Switch to ${label.toLowerCase()}`} title={label}
       onClick={() => { setTheme(next); set(next); }}>
-      <Icon name={next === "dark" ? "moon" : "sun"} size={20} />{labelled && label}
+      <Icon name={next === "dark" ? "moon" : "sun"} size={20} />{labelled && <span className="lbl">{label}</span>}
     </button>
   );
 }

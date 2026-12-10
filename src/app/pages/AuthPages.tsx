@@ -134,7 +134,7 @@ export function Signup() {
     if (name.length < 2 || name.length > 120) return setMsg("Please enter your full name.");
     if (!strongEnough(password)) return setMsg("Use at least 10 characters, with letters and numbers.");
     if (password !== String(f.get("confirm"))) return setMsg("The two passwords don’t match.");
-    if (f.get("agree") !== "on") return setMsg("Please agree to the privacy notice to continue.");
+    if (f.get("agree") !== "on") return setMsg("Please agree to the terms and the privacy policy to continue.");
 
     setBusy(true);
     setMsg("");
@@ -161,7 +161,7 @@ export function Signup() {
         <label>Email<input name="email" type="email" autoComplete="email" required /></label>
         <label>Password<input name="password" type="password" autoComplete="new-password" minLength={10} required /></label>
         <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required /></label>
-        <label className="radio"><input type="checkbox" name="agree" /> <span>I agree to the <a href="/#privacy">privacy notice</a>.</span></label>
+        <label className="radio"><input type="checkbox" name="agree" /> <span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">terms</a> and the <a href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</span></label>
         <button className="bt dark" type="submit" disabled={busy}>{busy ? "Creating…" : "Create account"}</button>
         <p className="msg" role="status">{msg}</p>
       </form>
@@ -204,7 +204,7 @@ export function Join() {
     if (name.length < 2 || name.length > 120) return setMsg("Please enter your full name.");
     if (!strongEnough(password)) return setMsg("Use at least 10 characters, with letters and numbers.");
     if (password !== String(f.get("confirm"))) return setMsg("The two passwords don’t match.");
-    if (f.get("agree") !== "on") return setMsg("Please agree to the privacy notice to continue.");
+    if (f.get("agree") !== "on") return setMsg("Please agree to the terms and the privacy policy to continue.");
 
     setBusy(true);
     setMsg("");
@@ -230,7 +230,7 @@ export function Join() {
         <label>Email<input name="email" type="email" autoComplete="email" required /></label>
         <label>Password<input name="password" type="password" autoComplete="new-password" minLength={10} required /></label>
         <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required /></label>
-        <label className="radio"><input type="checkbox" name="agree" /> <span>I agree to the <a href="/#privacy">privacy notice</a>.</span></label>
+        <label className="radio"><input type="checkbox" name="agree" /> <span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">terms</a> and the <a href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</span></label>
         <button className="bt dark" type="submit" disabled={busy}>{busy ? "Creating…" : "Create my login"}</button>
         <p className="msg" role="status">{msg}</p>
       </form>
