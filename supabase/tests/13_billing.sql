@@ -1,5 +1,8 @@
 -- Billing: checkouts, and what each verified Paystack event does. Run after 01-12. Local or scratch database only.
 
+-- Portfolio is a "contact the admin" plan since migration 0030; these checks buy it online to exercise dearer plans, so they open it up here (test 28 covers the rule itself).
+update public.plans set contact_admin = false where code = 'portfolio';
+
 insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
  ('1f100000-0000-0000-0000-0000000000a1', 'Owner.One@Example.test', '{}', '{"role":"landlord","full_name":"Bill One"}'),
  ('1f200000-0000-0000-0000-0000000000a2', 'owner.two@example.test', '{}', '{"role":"landlord","full_name":"Bill Two"}'),
@@ -47,7 +50,7 @@ begin
   perform test.is(ref1 like 'ol_%' and length(ref1) = 35, true, 'a checkout gets an unguessable reference');
   perform test.is((select email from public.billing_checkouts where reference = ref1), 'owner.one@example.test', 'the email comes from the account, in lower case');
   perform test.is((select amount_kobo from public.billing_checkouts where reference = ref1), 1500000::bigint, 'the amount comes from the plan');
-  perform test.is(test.val(O1, $f$select out_amount_kobo::text from public.billing_create_checkout('starter')$f$), '750000', 'the checkout amount comes from the plan, and no Paystack plan code is returned');
+  perform test.is(test.val(O1, $f$select out_amount_kobo::text from public.billing_create_checkout('starter')$f$), '1000000', 'the checkout amount comes from the plan, and no Paystack plan code is returned');
   perform test.is(test.q(O1, 'select 1 from public.billing_checkouts'), 3::bigint, 'the landlord sees their own checkouts');
   perform test.is(test.q(O2, 'select 1 from public.billing_checkouts'), 0::bigint, 'another landlord sees none');
   perform test.fails(test.try(O1, format($f$insert into public.billing_checkouts (reference, owner_id, plan_code, amount_kobo, email) values ('ol_handmade_x', %L, 'growth', 1, 'a@b.c')$f$, O1)), 'a landlord writes a checkout by hand');
@@ -79,7 +82,7 @@ begin
   perform test.is(pg_temp.ev('k-none-002', 'charge_success', jsonb_build_object('amount_kobo', 1500000, 'currency', 'NGN')), 'unmatched', 'a payment with no reference and no customer changes nothing');
   -- an inline-checkout payment using our public key, claiming an expensive plan on a cheap payment
   ref2 := test.val(O2, $f$select out_reference from public.billing_create_checkout('starter')$f$);
-  perform test.is(pg_temp.ev('k-cheat-001', 'charge_success', jsonb_build_object('reference', ref2, 'amount_kobo', 750000, 'currency', 'NGN', 'customer_code', 'CUS_2', 'plan_code', 'PLN_growth')), 'rejected_plan', 'paying for starter while naming growth is refused');
+  perform test.is(pg_temp.ev('k-cheat-001', 'charge_success', jsonb_build_object('reference', ref2, 'amount_kobo', 1000000, 'currency', 'NGN', 'customer_code', 'CUS_2', 'plan_code', 'PLN_growth')), 'rejected_plan', 'paying for starter while naming growth is refused');
   perform test.is((pg_temp.sub(O2)).plan_code, 'beta', 'the plan stayed as it was');
 
   -- ===== events in the wrong order: subscription.create before charge.success =====
@@ -88,7 +91,7 @@ begin
   perform test.is(pg_temp.ev('k-sc-ok-001', 'subscription_create', jsonb_build_object('subscription_code', 'SUB_2', 'customer_code', 'CUS_2', 'email', 'Owner.Two@example.test', 'plan_code', 'PLN_starter', 'next_payment_date', (now() + interval '30 days')::text)), 'subscription_linked', 'a subscription arriving first is linked through the checkout');
   s := pg_temp.sub(O2);
   perform test.is(s.plan_code || '/' || s.status || '/' || s.paystack_subscription_code, 'beta/trialing/SUB_2', 'but it grants nothing by itself');
-  perform test.is(pg_temp.ev('k-ok2-0001', 'charge_success', jsonb_build_object('reference', ref2, 'amount_kobo', 750000, 'currency', 'NGN', 'customer_code', 'CUS_2', 'plan_code', 'PLN_starter')), 'activated', 'the payment then activates the plan');
+  perform test.is(pg_temp.ev('k-ok2-0001', 'charge_success', jsonb_build_object('reference', ref2, 'amount_kobo', 1000000, 'currency', 'NGN', 'customer_code', 'CUS_2', 'plan_code', 'PLN_starter')), 'activated', 'the payment then activates the plan');
   s := pg_temp.sub(O2);
   perform test.is(s.plan_code || '/' || s.status || '/' || s.paystack_subscription_code, 'starter/active/SUB_2', 'and the subscription code is kept');
   -- an old checkout does not link a subscription
@@ -132,7 +135,7 @@ begin
   -- ===== coming back, and a late message about the OLD subscription =====
   ref3 := test.val(O1, $f$select out_reference from public.billing_create_checkout('starter')$f$);
   perform test.is(ref3 like 'ol_%', true, 'a cancelled landlord can subscribe again');
-  perform test.is(pg_temp.ev('k-back-0001', 'charge_success', jsonb_build_object('reference', ref3, 'amount_kobo', 750000, 'currency', 'NGN', 'customer_code', 'CUS_1', 'plan_code', 'PLN_starter')), 'activated', 'the new payment activates the new plan');
+  perform test.is(pg_temp.ev('k-back-0001', 'charge_success', jsonb_build_object('reference', ref3, 'amount_kobo', 1000000, 'currency', 'NGN', 'customer_code', 'CUS_1', 'plan_code', 'PLN_starter')), 'activated', 'the new payment activates the new plan');
   perform test.is(pg_temp.ev('k-back-0002', 'subscription_create', jsonb_build_object('subscription_code', 'SUB_1B', 'customer_code', 'CUS_1', 'email', 'owner.one@example.test', 'plan_code', 'PLN_starter')), 'subscription_linked', 'the new subscription code is saved');
   perform test.is(pg_temp.ev('k-back-0003', 'disable', jsonb_build_object('subscription_code', 'SUB_1')), 'ignored_unknown_subscription', 'a late disable for the OLD subscription is ignored');
   perform test.is(pg_temp.ev('k-back-0004', 'not_renew', jsonb_build_object('subscription_code', 'SUB_1')), 'ignored_unknown_subscription', 'and so is a late not-renew');
@@ -150,7 +153,7 @@ begin
   update public.subscriptions set plan_code = 'growth', status = 'active' where owner_id = O5;   -- hand-granted growth plan, three active agents
   ref3 := test.val(O5, $f$select out_reference from public.billing_create_checkout('starter')$f$);
   perform test.is((select count(*) from public.agent_assignments where owner_id = O5 and status = 'active'), 3::bigint, 'three agents are active before the change');
-  perform test.is(pg_temp.ev('k-down-0001', 'charge_success', jsonb_build_object('reference', ref3, 'amount_kobo', 750000, 'currency', 'NGN', 'customer_code', 'CUS_5', 'plan_code', 'PLN_starter')), 'activated', 'moving to starter activates');
+  perform test.is(pg_temp.ev('k-down-0001', 'charge_success', jsonb_build_object('reference', ref3, 'amount_kobo', 1000000, 'currency', 'NGN', 'customer_code', 'CUS_5', 'plan_code', 'PLN_starter')), 'activated', 'moving to starter activates');
   perform test.is((select count(*) from public.agent_assignments where owner_id = O5 and status = 'active'), 1::bigint, 'only one agent stays active on starter');
   perform test.is((select count(*) from public.agent_assignments where owner_id = O5 and status = 'paused'), 2::bigint, 'the other two are paused');
 

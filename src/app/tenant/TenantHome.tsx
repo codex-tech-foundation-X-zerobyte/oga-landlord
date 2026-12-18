@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Icon } from "../../components/Icons";
 import { useAuth } from "../AuthProvider";
@@ -6,6 +6,9 @@ import { CYCLE_LABEL, formatDate, formatNaira, whatsappLink } from "../lib/forma
 import { chargeLabel, daysBetween, greeting, greetingName, receiptNo, todayIso } from "../lib/money";
 import { hasPayDetails, payDetailsText, tenantSummary } from "../lib/tenantPortal";
 import { StatCard } from "../ui";
+import { TenantClaims } from "./TenantClaims";
+import { tenantCanPayOnline } from "../lib/payoutApi";
+import { TenantPayOnline } from "./TenantPayOnline";
 import { TenantPictures } from "./TenantPictures";
 import { useTenancy } from "./useTenancy";
 
@@ -31,6 +34,8 @@ export function TenantHome() {
   const state = useTenancy();
   const today = useMemo(() => todayIso(), []);
   const [note, setNote] = useState("");
+  const [online, setOnline] = useState(false);       // whether the landlord accepts rent online
+  useEffect(() => { let live = true; void tenantCanPayOnline().then((v) => { if (live) setOnline(v); }); return () => { live = false; }; }, []);
 
   if (state.status !== "ready") return <TenantNotReady state={state} />;
   const d = state.data;
@@ -119,6 +124,7 @@ export function TenantHome() {
 
             <div className="card panelcard">
               <header><h2>How to pay</h2></header>
+              <TenantPayOnline charges={d.charges} enabled={online} />
               {prop && hasPayDetails(prop.pay) ? (
                 <div className="paybox">
                   <dl>
@@ -129,9 +135,10 @@ export function TenantHome() {
                   {prop.pay.note && <p className="muted">{prop.pay.note}</p>}
                   <div className="row"><button className="bt mini" type="button" onClick={() => void copyPay()}>Copy details</button></div>
                   {note && <p className="msg ok" role="status">{note}</p>}
-                  <p className="muted">After you pay, tell your landlord so they can record it and send your receipt.</p>
+                  <p className="muted">After you pay, upload your receipt below. Your landlord checks it and your receipt appears here.</p>
+                  <TenantClaims charges={d.charges} onChanged={() => void state.reload()} />
                 </div>
-              ) : (
+              ) : online ? null : (
                 <div className="allgood"><span className="sic gold"><Icon name="wallet" size={20} /></span>Your landlord hasn’t added bank details yet. Please ask them how they would like to be paid.</div>
               )}
             </div>

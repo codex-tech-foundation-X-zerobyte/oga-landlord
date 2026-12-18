@@ -7,8 +7,10 @@ import { MediaViewer, Thumb, useThumbUrls } from "./Gallery";
 interface Job { name: string; state: "waiting" | "working" | "done" | "failed"; stage?: string; message?: string }
 
 /** The landlord's view: add files, caption them, put one first, remove them. */
-export function MediaManager({ propertyId, unitId, rows, ownerBytes, ownerLimit, place, onChanged }: {
+export function MediaManager({ propertyId, unitId, rows, ownerBytes, ownerLimit, place, onChanged, agentId }: {
   propertyId: string; unitId: string | null; rows: MediaRow[]; ownerBytes: number; ownerLimit: number; place: string; onChanged: () => Promise<void>;
+  /** Set when an agent is adding files for a landlord: they add, and remove only what they added; no captions or ordering. */
+  agentId?: string;
 }) {
   const scope = inScope(rows, unitId, true);
   const ready = scope.filter((r) => r.status === "ready");
@@ -32,7 +34,7 @@ export function MediaManager({ propertyId, unitId, rows, ownerBytes, ownerLimit,
       const f = list[i]!;
       const kind = classifyFile(f);
       if (!kind.ok) { patch(i, { state: "failed", message: kind.reason }); continue; }
-      const room = roomFor({ propertyFiles: files_, propertyVideos: videos, ownerBytes: bytes, ownerLimit }, kind.kind, { files: 1, videos: kind.kind === "video" ? 1 : 0, bytes: Math.min(f.size, LIMITS.photoBytes) });
+      const room = roomFor({ propertyFiles: files_, propertyVideos: videos, ownerBytes: bytes, ownerLimit, byAgent: !!agentId }, kind.kind, { files: 1, videos: kind.kind === "video" ? 1 : 0, bytes: Math.min(f.size, LIMITS.photoBytes) });
       if (!room.ok) { patch(i, { state: "failed", message: room.reason }); continue; }
       patch(i, { state: "working", stage: "Preparing" });
       try {
@@ -61,7 +63,7 @@ export function MediaManager({ propertyId, unitId, rows, ownerBytes, ownerLimit,
       <div className="mbar">
         <button className="bt dark mini" type="button" disabled={busy} onClick={() => input.current?.click()}><Icon name="camera" size={16} /> {busy ? "Adding…" : "Add photos or videos"}</button>
         <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => void pick(e.target.files)} aria-label={`Add photos or videos for ${place}`} />
-        <span className="muted mhint">{rows.length} of {LIMITS.perProperty} files in this property · {formatBytes(ownerBytes)} of {formatBytes(ownerLimit)} used ({usedPct}%)</span>
+        <span className="muted mhint">{rows.length} of {LIMITS.perProperty} files in this property · {agentId ? "the landlord’s space: " : ""}{formatBytes(ownerBytes)} of {formatBytes(ownerLimit)} used ({usedPct}%)</span>
       </div>
       <p className="muted mhint">Photos are shrunk on your phone before they upload. Videos: up to {LIMITS.videoMaxSeconds} seconds and {formatBytes(LIMITS.videoBytes)}. For videos that play on every phone, record in “Most Compatible” (H.264) mode.</p>
 
@@ -92,12 +94,14 @@ export function MediaManager({ propertyId, unitId, rows, ownerBytes, ownerLimit,
                   </button>
                 ) : <span className="mtile mini-tile mpending">Not finished</span>}
                 <div className="mbody">
-                  <input className="mcapin" defaultValue={r.caption ?? ""} maxLength={LIMITS.captionMax} placeholder="Add a caption (optional)" aria-label={`Caption for this ${r.kind}`}
+                  {agentId
+                    ? <span className="mcapin muted">{r.caption ?? (r.status === "ready" ? (r.kind === "photo" ? "Photo" : "Video") : "")}</span>
+                    : <input className="mcapin" defaultValue={r.caption ?? ""} maxLength={LIMITS.captionMax} placeholder="Add a caption (optional)" aria-label={`Caption for this ${r.kind}`}
                     disabled={r.status !== "ready"}
-                    onBlur={(e) => { const c = cleanCaption(e.target.value); if (c !== r.caption) void act(() => setCaption(r.id, c)); }} />
+                    onBlur={(e) => { const c = cleanCaption(e.target.value); if (c !== r.caption) void act(() => setCaption(r.id, c)); }} />}
                   <div className="row">
-                    {r.status === "ready" && !isFirst && <button className="bt mini" type="button" onClick={() => void act(() => setSortOrder(r.id, firstSortValue(scope)))}>Show first</button>}
-                    <button className="bt mini danger" type="button" onClick={() => { if (window.confirm(`Remove this ${r.kind}?`)) void act(() => removeMedia(r.id)); }}>Remove</button>
+                    {!agentId && r.status === "ready" && !isFirst && <button className="bt mini" type="button" onClick={() => void act(() => setSortOrder(r.id, firstSortValue(scope)))}>Show first</button>}
+                    {(!agentId || r.created_by === agentId) && <button className="bt mini danger" type="button" onClick={() => { if (window.confirm(`Remove this ${r.kind}?`)) void act(() => removeMedia(r.id)); }}>Remove</button>}
                   </div>
                 </div>
               </li>

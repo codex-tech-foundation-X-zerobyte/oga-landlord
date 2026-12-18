@@ -1,7 +1,8 @@
 // Talking to the database and to storage for photos and videos. The rules live in migration 0015; this file only follows them.
 import { supabase } from "../supabase";
 import { friendlyError } from "./errors";
-import { LIMITS, classifyFile, clock, fitWithin, type MediaRow } from "./media";
+import { fetchAll } from "./fetchAll";
+import { LIMITS, classifyFile, clock, fitWithin, type CoverRow, type MediaRow } from "./media";
 
 const BUCKET = "property-media";
 
@@ -11,10 +12,25 @@ export async function loadMedia(propertyId: string): Promise<MediaRow[]> {
   return (data ?? []) as MediaRow[];
 }
 
+/** The finished photos of everything this person may see, only the columns a cover needs. */
+export async function loadCoverRows(): Promise<CoverRow[]> {
+  const r = await fetchAll<CoverRow>((a, b) => supabase.from("property_media").select("id, property_id, unit_id, kind, thumb_path, status, sort_order, created_at")
+    .eq("kind", "photo").eq("status", "ready").order("id").range(a, b));
+  if (r.error) throw new Error(friendlyError(r.error));
+  return r.rows;
+}
+
 /** Bytes this landlord has used across all properties (pending uploads included). Empty for anyone else. */
 export async function loadOwnerBytes(): Promise<number> {
   const { data } = await supabase.from("property_media").select("size_bytes").limit(5000);
   return (data ?? []).reduce((sum, r) => sum + Number((r as { size_bytes: number }).size_bytes), 0);
+}
+
+/** For an agent allowed to upload: the landlord's space used and allowed for this property. Null when not allowed or not known. */
+export async function loadPropertySpace(propertyId: string): Promise<{ used: number; limit: number } | null> {
+  const { data, error } = await supabase.rpc("property_media_space", { p_property: propertyId });
+  const row = ((data ?? []) as { out_used: number; out_limit: number }[])[0];
+  return error || !row ? null : { used: Number(row.out_used), limit: Number(row.out_limit) };
 }
 
 /** This landlord's photo and video allowance in bytes (set per plan). Falls back to the beta's 250 MB if it cannot be read. */

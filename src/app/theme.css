@@ -289,3 +289,11 @@ html.theming *, html.theming *::before, html.theming *::after { transition: back
 .ap input, .ap select, .ap textarea { transition: box-shadow .25s var(--ease), border-color .2s ease, background-color .2s ease; }
 .ap input:focus, .ap select:focus, .ap textarea:focus { border-color: var(--ac); box-shadow: 0 0 0 4px rgba(139, 124, 246, .25); }
 @media (prefers-reduced-motion: reduce) { .ap .authside::before, .ap .authside::after, .ap .authcrest, .ap .auth, .ap .auth > *, .ap .auth form > *, .ap .authside li, .ap .authside h2, .ap .authside p { animation: none !important; } }
+
+/* Avatar initials keep their own ink in dark mode (the People list was inheriting the muted text colour) */
+.ap .av.av1 { color: #a3204a; } .ap .av.av2 { color: #4a37c9; } .ap .av.av3 { color: #17694d; } .ap .av.av4 { color: #2f4bb8; } .ap .av.av5 { color: #4a37c9; } .ap .av.av6 { color: #17666d; }
+.ap .av.av2 { background: #e8e2ff; }
+
+.ap .who .av.av1, .ap .who .av.av2, .ap .who .av.av3, .ap .who .av.av4, .ap .who .av.av5, .ap .who .av.av6 { color: #1e1a3c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ap .who .av.av1, :root:not([data-theme="light"]) .ap .who .av.av2, :root:not([data-theme="light"]) .ap .who .av.av3, :root:not([data-theme="light"]) .ap .who .av.av4, :root:not([data-theme="light"]) .ap .who .av.av5, :root:not([data-theme="light"]) .ap .who .av.av6 { color: #ffffff; } }
+:root[data-theme="dark"] .ap .who .av.av1, :root[data-theme="dark"] .ap .who .av.av2, :root[data-theme="dark"] .ap .who .av.av3, :root[data-theme="dark"] .ap .who .av.av4, :root[data-theme="dark"] .ap .who .av.av5, :root[data-theme="dark"] .ap .who .av.av6 { color: #ffffff; }

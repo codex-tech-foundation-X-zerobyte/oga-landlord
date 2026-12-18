@@ -9,13 +9,14 @@ Exits non-zero if any check fails. Nothing is sent anywhere."""
 import io, json, os, re, subprocess, sys, tempfile, urllib.parse, urllib.request, time, signal, email, uuid as _uuid
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
-ROLES = ["landlord", "agent", "tenant"]
+ROLES = ["landlord", "agent", "agentup", "tenant"]
 
 if len(sys.argv) == 1:
     fails = 0
     for i, role in enumerate(ROLES):
         env = dict(os.environ, REBUILD=("1" if i == 0 and os.environ.get("REBUILD", "1") == "1" else "0"))
-        if role == "agent": env["AGENT"] = "1"
+        if role in ("agent", "agentup"): env["AGENT"] = "1"
+        if role == "agentup": env["AGENTUP"] = "1"
         if role == "tenant": env["TENANT"] = "1"
         fails += subprocess.run([sys.executable, __file__, role], env=env).returncode
     print("\n" + ("ALL MEDIA BROWSER CHECKS PASSED" if fails == 0 else "SOME MEDIA BROWSER CHECKS FAILED"))
@@ -58,23 +59,26 @@ def placeholder(n, w=800, h=600):
 STORE = {}      # path -> (bytes, content type)
 MEDIA = []      # property_media rows
 ORPH = []       # media_orphans rows
-def seed(kind, prop, unit, n, caption, status="ready"):
+def seed(kind, prop, unit, n, caption, status="ready", by=None):
     mid = str(_uuid.uuid4()); ext = "jpg" if kind == "photo" else "webm"
     path = f"{OWNER}/{prop}/{mid}.{ext}"; thumb = f"{OWNER}/{prop}/{mid}-t.jpg" if kind == "photo" else None
     if kind == "photo": STORE[path] = (placeholder(n), "image/jpeg"); STORE[thumb] = (placeholder(n, 320, 240), "image/jpeg")
     else: STORE[path] = (SEED_VIDEO, "video/webm")
     MEDIA.append(dict(id=mid, owner_id=OWNER, property_id=prop, unit_id=unit, kind=kind, mime="image/jpeg" if kind == "photo" else "video/webm", storage_path=path,
-                      thumb_path=thumb, size_bytes=len(STORE[path][0]), caption=caption, status=status, sort_order=n, created_at=f"2026-12-0{n}T10:00:00+00:00"))
+                      thumb_path=thumb, size_bytes=len(STORE[path][0]), caption=caption, status=status, sort_order=n, created_at=f"2026-12-0{n}T10:00:00+00:00", created_by=by or OWNER))
 seed("photo", P1, None, 1, "Front of the building"); seed("photo", P1, None, 2, "Compound and gate"); seed("video", P1, None, 3, "Walk-through video")
 seed("photo", P1, U_FLAT1, 4, "Living room"); seed("photo", P1, U_FLAT1, 5, "Kitchen"); seed("photo", P1, U_FLAT2, 6, "Bedroom")
 seed("photo", P1, None, 7, "Half-finished upload", status="pending")
+P3 = uid(3); U_LISTED = uid(107)      # the listed unit in Peace Villa has one photo of its own; the building has none
+if ROLE == "landlord": seed("photo", P3, U_LISTED, 8, "Listed room")
+if ROLE == "agentup": seed("photo", P1, None, 9, "Added by the agent", by=UID)      # the signed-in agent added this one earlier
 SEEDED = {r["id"] for r in MEDIA}
 TENANT_UNIT = U_FLAT2 if ROLE == "tenant" else None       # TENANT=1 is the tenant of Flat 2
 
 def visible(r):
     if ROLE == "landlord": return True
     if r["status"] != "ready": return False
-    if ROLE == "agent": return r["property_id"] == P1
+    if ROLE in ("agent", "agentup"): return r["property_id"] == P1
     return r["property_id"] == P1 and (r["unit_id"] is None or r["unit_id"] == TENANT_UNIT)
 
 def parse_multipart(ctype, body):
@@ -103,7 +107,7 @@ def handle(route, request):
         return js(route, [{"path": x, "signedURL": f"/object/sign/property-media/{urllib.parse.quote(x)}?token=t", "error": None} if x in STORE else {"path": x, "signedURL": None, "error": "Object not found"} for x in paths])
     if p.startswith("/storage/v1/object/property-media/") and m == "POST":
         path = urllib.parse.unquote(p.split("/object/property-media/")[1])
-        row = next((r for r in MEDIA if (r["storage_path"] == path or r["thumb_path"] == path) and r["status"] == "pending" and ROLE == "landlord"), None)
+        row = next((r for r in MEDIA if (r["storage_path"] == path or r["thumb_path"] == path) and r["status"] == "pending" and ROLE in ("landlord", "agentup")), None)
         if not row: return js(route, {"statusCode": "403", "error": "Unauthorized", "message": "new row violates row-level security policy"}, 400)
         data, ctype = parse_multipart(request.headers["content-type"], request.post_data_buffer)
         STORE[path] = (data, ctype or "application/octet-stream"); return js(route, {"Key": f"property-media/{path}", "Id": str(_uuid.uuid4())})
@@ -121,7 +125,7 @@ def handle(route, request):
         path = f"{OWNER}/{a['p_property']}/{mid}.{ext}"; thumb = f"{OWNER}/{a['p_property']}/{mid}-t.jpg" if a["p_kind"] == "photo" else None
         scope = [r["sort_order"] for r in MEDIA if r["property_id"] == a["p_property"] and r["unit_id"] == a["p_unit"]]
         MEDIA.append(dict(id=mid, owner_id=OWNER, property_id=a["p_property"], unit_id=a["p_unit"], kind=a["p_kind"], mime=a["p_mime"], storage_path=path, thumb_path=thumb,
-                          size_bytes=a["p_size"], caption=a["p_caption"], status="pending", sort_order=(max(scope) if scope else 0) + 1, created_at=time.strftime("%Y-%m-%dT%H:%M:%S+00:00")))
+                          size_bytes=a["p_size"], caption=a["p_caption"], status="pending", sort_order=(max(scope) if scope else 0) + 1, created_at=time.strftime("%Y-%m-%dT%H:%M:%S+00:00"), created_by=UID))
         return js(route, [{"out_id": mid, "out_path": path, "out_thumb_path": thumb}])
     if p == "/rest/v1/rpc/confirm_media":
         row = next((r for r in MEDIA if r["id"] == request.post_data_json["p_id"]), None)
@@ -129,6 +133,7 @@ def handle(route, request):
         if row["storage_path"] not in STORE: return err(route, "media_upload_missing")
         row.update(status="ready", size_bytes=len(STORE[row["storage_path"]][0])); return js(route, "ready")
     if p == "/rest/v1/rpc/cleanup_my_media": return js(route, 0)
+    if p == "/rest/v1/rpc/property_media_space": return js(route, [dict(out_used=sum(r["size_bytes"] for r in MEDIA), out_limit=100 * 1024 * 1024)] if ROLE == "agentup" else [])
     if p == "/rest/v1/rpc/my_media_limit": return js(route, 100 * 1024 * 1024)  # a landlord on a plan with 100 MB, not the beta's 250
     # ---- tables
     if p == "/rest/v1/property_media":
@@ -141,11 +146,11 @@ def handle(route, request):
         if ids and ids.startswith("eq."):
             row = next((r for r in MEDIA if r["id"] == ids[3:]), None)
             if m == "PATCH" and row and ROLE == "landlord": row.update(request.post_data_json); return route.fulfill(status=204, headers=hdrs())
-            if m == "DELETE" and row and ROLE == "landlord":
+            if m == "DELETE" and row and (ROLE == "landlord" or (ROLE == "agentup" and row.get("created_by") == UID)):
                 MEDIA.remove(row); ORPH.extend(dict(path=x, owner_id=OWNER) for x in (row["storage_path"], row["thumb_path"]) if x); return route.fulfill(status=204, headers=hdrs())
             return route.fulfill(status=204, headers=hdrs())
     if p == "/rest/v1/media_orphans":
-        if m == "GET": return js(route, [dict(path=o["path"]) for o in ORPH] if ROLE == "landlord" else [], extra={"content-range": "0-0/0"})
+        if m == "GET": return js(route, [dict(path=o["path"]) for o in ORPH] if ROLE in ("landlord", "agentup") else [], extra={"content-range": "0-0/0"})
         if m == "DELETE":
             raw = (qfilter(q, "path") or "")[3:].strip("()"); gone = [x.strip('"') for x in raw.split(",") if x]; ORPH[:] = [o for o in ORPH if o["path"] not in gone]; return route.fulfill(status=204, headers=hdrs())
     return A.handle(route, request)
@@ -196,7 +201,28 @@ def run(pw, width):
         check(pg.locator("text=Add photos").count() == 0 and pg.locator("text=Remove").count() == 0, w + "tenant: no way to add or remove anything")
         check(fits(), w + "tenant: the page never scrolls sideways")
 
+    elif ROLE == "agentup":
+        pg.goto("http://127.0.0.1:%d/app/properties/%s" % (PORT, P1), wait_until="networkidle"); pg.wait_for_timeout(1200)
+        txt = pg.inner_text("main")
+        check(pg.get_by_role("button", name=re.compile("Add photos or videos")).count() >= 1, w + "agent who may upload: sees the add button")
+        check("the landlord’s space" in txt and "100 MB" in txt, w + "agent who may upload: is shown the landlord's space, not their own")
+        check(pg.locator("input.mcapin").count() == 0 and pg.get_by_role("button", name="Show first").count() == 0, w + "agent who may upload: cannot caption or reorder")
+        sec = pg.locator(".msec.open").first
+        check(sec.get_by_role("button", name="Remove").count() == 1, w + "agent who may upload: can remove only the one file they added (the landlord's three have no Remove)")
+        shot("agent-before")
+        sec.locator("input[type=file]").set_input_files([F_ROT]); pg.wait_for_selector(".mq .mq-working", state="detached", timeout=60000); pg.wait_for_timeout(1500)
+        mine = [r for r in MEDIA if r.get("created_by") == UID and r["status"] == "ready" and r["id"] not in SEEDED]
+        check(len(mine) == 1 and mine[0]["owner_id"] == OWNER, w + "agent who may upload: a new photo is stored, owned by the landlord and marked as the agent's")
+        check(sec.get_by_role("button", name="Remove").count() == 2, w + "agent who may upload: and it can be removed by them too")
+        n = len(MEDIA); sec.get_by_role("button", name="Remove").last.click(); pg.wait_for_timeout(1000)
+        check(len(MEDIA) == n - 1 and not ORPH, w + "agent who may upload: removing their own file removes it and clears storage")
+        shot("agent-after")
+        pg.goto("http://127.0.0.1:%d/app/available" % PORT, wait_until="networkidle")
+        check(fits(), w + "agent who may upload: the page never scrolls sideways")
+
     elif ROLE == "agent":
+        pg.goto("http://127.0.0.1:%d/app/properties" % PORT, wait_until="networkidle"); pg.wait_for_timeout(1200)
+        check(pg.locator(".pcard img.cover").count() == 1, w + "agent: the shared property shows its cover")
         pg.goto("http://127.0.0.1:%d/app/properties/%s" % (PORT, P1), wait_until="networkidle"); pg.wait_for_timeout(900)
         txt = pg.inner_text("main")
         check("Photos and videos of the building" in txt and "2 photos, 1 video" in txt, w + "agent: the building section shows its count")
@@ -213,6 +239,18 @@ def run(pw, width):
         check(fits(), w + "agent: the page never scrolls sideways")
 
     else:
+        pg.goto("http://127.0.0.1:%d/app/properties" % PORT, wait_until="networkidle"); pg.wait_for_timeout(1200)
+        cards = pg.locator(".pcard")
+        okc = pg.locator(".pcard img.cover"); done = [pg.evaluate("(e)=>e.complete && e.naturalWidth>0", okc.nth(i).element_handle()) for i in range(okc.count())]
+        check(okc.count() == 2 and all(done), w + f"landlord: the two properties with photos show a cover; the third keeps its icon (covers {okc.count()}, cards {cards.count()})")
+        check(cards.nth(0).locator("img.cover").count() == 1 and cards.nth(2).locator("img.cover").count() == 1 and cards.nth(1).locator("img.cover").count() == 0, w + "landlord: covers are on Okeke Court and Peace Villa, not on Ogui Heights")
+        check(pg.evaluate("(()=>{const i=document.querySelector('.pcard img.cover');return i && i.src.includes('-t.jpg')})()"), w + "landlord: the cover is the small preview, not the full photo")
+        shot("covers")
+        pg.goto("http://127.0.0.1:%d/app/available" % PORT, wait_until="networkidle"); pg.wait_for_timeout(1200)
+        big = pg.locator("img.cover.big")
+        check(big.count() == 1 and pg.evaluate("(e)=>e.complete && e.naturalWidth>0", big.first.element_handle()), w + "landlord: the listed unit shows its own photo on the Available units page")
+        check(pg.locator("form.card", has_text="Unit 1").locator("img.cover.big").count() == 1, w + "landlord: the photo is on the Unit 1 card")
+        shot("available")
         pg.goto("http://127.0.0.1:%d/app/properties/%s" % (PORT, P1), wait_until="networkidle"); pg.wait_for_timeout(1000)
         txt = pg.inner_text("main")
         check("2 photos, 1 video" in txt, w + "landlord: the building section shows its count")
@@ -284,7 +322,7 @@ if __name__ == "__main__":
             try: urllib.request.urlopen(f"http://127.0.0.1:{PORT}/"); break
             except Exception: time.sleep(0.3)
         with sync_playwright() as pw:
-            for width in ((1280, 390) if ROLE != "landlord" else (1280,)):
+            for width in ((1280, 390) if ROLE not in ("landlord", "agentup") else (1280,)):
                 if width != 1280: MEDIA[:] = [r for r in MEDIA if r["caption"] is not None and not str(r["caption"]).startswith(("Rear",))]
                 run(pw, width)
     finally:

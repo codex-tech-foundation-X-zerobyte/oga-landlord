@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useAuth } from "../AuthProvider";
 import { friendlyError } from "../lib/errors";
 import { formatDate, formatNaira, whatsappLink } from "../lib/format";
-import { METHOD_LABEL, chargeLabel, receiptMessage, receiptNo, todayIso, type PayMethod } from "../lib/money";
+import { METHOD_LABEL, paymentForLabel, receiptMessage, receiptNo, todayIso, type PayMethod } from "../lib/money";
 import { buildReceiptPdf } from "../lib/pdf";
 import { useAccess } from "../Access";
 import { supabase } from "../supabase";
@@ -54,7 +54,7 @@ export function Receipt() {
       payment, tenantId: l.tenant_id,
       tenantName: tenant?.full_name ?? "Tenant", tenantPhone: tenant?.phone ?? null,
       unitLabel: (u.data as { label: string } | null)?.label ?? "", propertyName: (p.data as { name: string } | null)?.name ?? "",
-      forLabel: charge ? chargeLabel(charge.kind, charge.description) : "rent",
+      forLabel: paymentForLabel(charge, payment.note),
       remainingKobo: charge ? charge.remaining_kobo : null,
     });
     setLoaded(true);

@@ -1,3 +1,4 @@
+import os
 """Drive the /admin page in a real browser against a mocked backend, and save screenshots.
 usage:   python3 scripts/design-preview/adminshots.py [prefix]
 needs:   pip install playwright && playwright install chromium
@@ -114,6 +115,11 @@ def rpc(name, a):
     if name == "admin_summary":
         c = lambda st: len([s for s in SUBS if s[3] == st])
         return [dict(out_landlords=len(SUBS), out_agents=9, out_tenants=140, out_trialing=c("trialing"), out_active=c("active"), out_past_due=c("past_due"), out_cancelled=c("cancelled"), out_paying=2)]
+    if name == "admin_get_launch_settings": return dict(beta_mode=LAUNCH["beta_mode"], admin_contact=LAUNCH["admin_contact"], landlords_on_beta=7)
+    if name == "admin_set_beta_mode": LAUNCH["beta_mode"] = bool((a or {}).get("p_on")); BETA_CALLS.append(LAUNCH["beta_mode"]); return dict(beta_mode=LAUNCH["beta_mode"], landlords_on_beta=7)
+    if name == "admin_set_admin_contact": LAUNCH["admin_contact"] = (a or {}).get("p_text", "").strip(); return None
+    if name == "admin_set_plan_contact":
+        (CONTACT.add if (a or {}).get("p_on") else CONTACT.discard)((a or {}).get("p_code")); return None
     if name == "admin_plan_overview": return overview()
     if name == "admin_update_plan":
         p = next(x for x in PLANS if x["code"] == a["p_code"])
@@ -133,7 +139,7 @@ def rpc(name, a):
     if name == "admin_list_subscribers":
         s = (a.get("p_search") or "").lower()
         rows = [x for x in SUBS if (not a.get("p_status") or x[3] == a["p_status"]) and (not a.get("p_plan") or x[2] == a["p_plan"]) and (not s or s in x[0].lower() or s in (x[1] or ""))]
-        out = [dict(out_owner_id=f"00000000-0000-0000-0000-{SUBS.index(x):012d}", out_full_name=x[0], out_phone=x[1], out_plan_code=x[2], out_status=x[3], out_current_period_end=iso(20) if x[3] == "active" else None,
+        out = [dict(out_owner_id=f"00000000-0000-0000-0000-{SUBS.index(x):012d}", out_full_name=x[0], out_email=x[0].split()[0].lower() + "@example.com", out_phone=x[1], out_plan_code=x[2], out_status=x[3], out_current_period_end=iso(20) if x[3] == "active" else None,
                     out_cancels_at_period_end=x[6], out_paystack_linked=x[3] == "active", out_units=x[4], out_agents=x[5], out_joined=iso(-i), out_total=len(rows)) for i, x in enumerate(rows)]
         o = a.get("p_offset") or 0
         return out[o:o + (a.get("p_limit") or 50)]
@@ -209,6 +215,28 @@ def rpc(name, a):
                                   daily=[dict(date=d, kobo=750000 if i == days - 1 else 0) for i, d in enumerate(dates)],
                                   recent=[dict(reference="CHK-1", email="bode@example.com", plan="starter", kobo=750000, created_at=iso(0))]),
                     rent_recorded=dict(total_kobo=180000000, daily=[dict(date=d, kobo=120000000 if i == days - 1 else 0) for i, d in enumerate(dates)]))
+    if name == "admin_list_recent_rent_payments":
+        return [dict(id="pay-1", receipt_no=2041, amount_kobo=30000000, method="transfer", paid_on=iso(0)[:10], created_at=iso(0), voided=False, landlord_name="Rita Receipts"),
+                dict(id="pay-2", receipt_no=2040, amount_kobo=10000000, method="cash", paid_on=iso(0)[:10], created_at=iso(1), voided=True, landlord_name="Rita Receipts")]
+    if name == "admin_list_disputes":
+        return [dict(dispute_id="D-1", reference="CHK-1", status="awaiting-merchant-feedback", resolution=None, category="chargeback", amount_kobo=750000,
+                     due_at=iso(-3), resolved_at=None, opened_at=iso(0), landlord_name="Bode Landlord")]
+    if name == "admin_list_payout_accounts":
+        return [dict(out_owner_id="00000000-0000-0000-0000-00000000aa%02d" % i, out_landlord_name=n, out_email=n.split()[0].lower() + "@example.com", out_bank_name="GTBank", out_last4="6789", out_account_name=n.upper(),
+                     out_subaccount_code="ACCT_abc%03d" % i, out_status=st, out_accept_online=True, out_created_at=iso(-3), out_updated_at=iso(-2)) for i, (n, st) in enumerate(PAYOUTS)]
+    if name == "admin_verify_payout_account":
+        PAYOUTS[:] = [(n, "verified" if "%02d" % i == (a or {}).get("p_owner", "")[-2:] else st) for i, (n, st) in enumerate(PAYOUTS)]; VERIFIED.append((a or {}).get("p_owner")); return None
+    if name == "admin_get_plan_receipt":
+        if a.get("p_reference") != "CHK-1": return ("err", "not_found")
+        return dict(kind="plan", reference="CHK-1", landlord_name="Bode Landlord", email="bode@example.com", plan_code="starter", plan_name="Starter", amount_kobo=750000, change_kind="upgrade", credit_kobo=250000,
+                    fee_kobo=1125, transaction_id="302961", channel="card", status="success", created_at=iso(0), paid_at=iso(0), period_start=iso(0), period_end="2027-01-12T10:00:00+00:00",
+                    dispute=dict(status="awaiting-merchant-feedback", resolution=None, category="chargeback", due_at=iso(-3), resolved_at=None))
+    if name == "admin_get_rent_receipt":
+        if a.get("p_payment_id") not in ("pay-1", "pay-2"): return ("err", "not_found")
+        gone = a["p_payment_id"] == "pay-2"
+        return dict(kind="rent", id=a["p_payment_id"], receipt_no=2040 if gone else 2041, landlord_name="Rita Receipts", tenant_name="Tola Tenant", property="Receipt Court", unit="Flat 7",
+                    charge_kind="rent", charge_description="January rent", amount_kobo=10000000 if gone else 30000000, method="cash" if gone else "transfer", reference=None if gone else "BANK-REF-77",
+                    paid_on=iso(0)[:10], recorded_at=iso(0), status="voided" if gone else "paid", voided_at=iso(0) if gone else None, void_reason="Entered twice" if gone else None)
     if name == "admin_get_health_center":
         return dict(subscriptions=dict(trialing=58, active=2, past_due=1, trials_ending_48h=0, cancelled_30d=0),
                     billing=dict(pending_stuck_1h=0, successful_24h=1, failed_24h=0, webhook_errors_24h=0),
@@ -269,7 +297,7 @@ def handle(route, request):
         if isinstance(res, tuple): return route.fulfill(status=400, headers=hdr, content_type="application/json", body=json.dumps({"code": "P0001", "message": res[1]}))
         return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps(res))
     if p == "/rest/v1/plans":
-        rows = [dict(code=q["code"], media_mb=q["media_mb"]) for q in PLANS]
+        rows = [dict(code=q["code"], media_mb=q["media_mb"], contact_admin=q["code"] in CONTACT) for q in PLANS]
         return route.fulfill(status=200, headers={**hdr, "content-range": f"0-{len(rows) - 1}/{len(rows)}"}, content_type="application/json", body=json.dumps(rows))
     if p == "/rest/v1/admin_actions":
         rows = list(ACTIONS)
@@ -286,6 +314,13 @@ def handle(route, request):
         return route.fulfill(status=200, headers={**hdr, "content-range": "0-0/1"}, content_type="application/json", body=json.dumps(rows))
     if p == "/storage/v1/bucket":
         return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps([dict(id="property-media", name="property-media")]))
+    if p == "/functions/v1/admin-media-cleanup":
+        act = json.loads(request.post_data or "{}").get("action")
+        total = CLEAN["waiting"] + CLEAN["unfinished"] + CLEAN["stray"]
+        if act == "clear":
+            CLEAN["cleared_calls"] += 1; CLEAN.update(waiting=0, unfinished=0, stray=0)
+            return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps(dict(removed=total, left=0, failed=False)))
+        return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps(dict(overview=dict(waiting_files=CLEAN["waiting"], oldest_waiting=None, unfinished_uploads=CLEAN["unfinished"], stray_files=CLEAN["stray"]))))
     if p.startswith("/functions/v1/"):
         return route.fulfill(status=401, headers=hdr, content_type="application/json", body=json.dumps({"error": "invalid_signature"}))
     route.fulfill(status=404, headers=hdr, body="")
@@ -296,7 +331,11 @@ def jwt():
 SESSION = {"access_token": jwt(), "refresh_token": "r", "token_type": "bearer", "expires_in": 3600, "expires_at": 4102444800,
            "user": {"id": UID, "aud": "authenticated", "role": "authenticated", "email": "admin@example.com", "app_metadata": {}, "user_metadata": {}, "created_at": "2026-01-01T00:00:00Z"}}
 
+CLEAN = dict(waiting=4, unfinished=1, stray=2, cleared_calls=0)
+PAYOUTS = [("Ada Nwosu", "waiting"), ("Bode Landlord", "verified")]; VERIFIED = []
+LAUNCH = dict(beta_mode=True, admin_contact=""); CONTACT = set(); BETA_CALLS = []
 FAILS = []
+DIALOGS = []
 def check(cond, label):
     print(("ok   " if cond else "FAIL ") + label)
     if not cond: FAILS.append(label)
@@ -306,15 +345,25 @@ def run(pw, width):
     ctx = b.new_context(viewport={"width": width, "height": 860 if width > 600 else 844})
     ctx.add_init_script("sessionStorage.setItem('ol-admin-auth', %s);" % json.dumps(json.dumps(SESSION)))
     ctx.route("https://mock.supabase.co/**", handle)
+    if os.environ.get("THEME"): ctx.add_init_script("localStorage.setItem('oga-theme', '%s');" % os.environ["THEME"])
     pg = ctx.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
     pg.on("dialog", lambda d: d.accept())
-    shot = lambda n: pg.screenshot(path=f"{SHOTS}/{PREFIX}_{n}_{width}.png", full_page=True)
+    CJS = open(os.path.join(os.path.dirname(__file__), "contrast.js")).read()
+    def shot(n):
+        pg.screenshot(path=f"{SHOTS}/{PREFIX}_{n}_{width}.png", full_page=True)
+        if os.environ.get("CONTRAST"):
+            bad = pg.evaluate(CJS)
+            if bad: print("LOWCONTRAST", n, bad)
     # The new console navigates by sidebar buttons and deep links (/admin/<slug>);
     # drive it by URL so the same helper works at desktop and mobile widths.
     nav = lambda slug: (pg.goto(f"http://127.0.0.1:4175/admin/{slug}", wait_until="networkidle"), pg.wait_for_timeout(700))
     w = f"@{width} "
-    def no_overflow(where): check(pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), w + f"{where}: the page never scrolls sideways")
+    def no_overflow(where):
+        ok = pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        check(ok, w + f"{where}: the page never scrolls sideways")
+        if not ok:
+            print("   widest elements:", pg.evaluate("""() => [...document.querySelectorAll('body *')].map(e => [e.tagName + '.' + String(e.className).slice(0, 40), Math.round(e.getBoundingClientRect().right)]).filter(x => x[1] > innerWidth + 1).slice(0, 5)"""))
 
     pg.goto("http://127.0.0.1:4175/admin", wait_until="networkidle"); pg.wait_for_timeout(800)
     check("Today at a glance" in pg.inner_text("body"), w + "an admin with two-step sign-in lands on Overview")
@@ -346,12 +395,51 @@ def run(pw, width):
     check("CHK-1" in pg.inner_text("body") and "bode@example.com" in pg.inner_text("body"), w + "revenue: a recent plan payment is listed")
     shot("revenue"); no_overflow("revenue")
 
+    # --- revenue receipts: rows open a read-only receipt with a PDF
+    check("Open payment disputes" in pg.inner_text("body") and "Chargeback" in pg.inner_text("body"), w + "receipts: an open dispute is shown to the admin")
+    check("Recent rent payments" in pg.inner_text("body") and "2041" in pg.inner_text("body"), w + "receipts: recent rent payments are listed")
+    pg.click("tr:has-text('CHK-1') >> nth=-1"); pg.wait_for_selector(".ol-modal .ol-receipt")
+    t = pg.inner_text(".ol-modal"); tl = t.lower()
+    check(all(x.lower() in tl for x in ("Bode Landlord", "bode@example.com", "Starter", "302961", "Card", "₦11.25", "CHK-1", "Period covered")), w + "receipts: a plan payment shows landlord, plan, fee, transaction id, method, reference and period")
+    if "period covered" not in tl or "₦11.25" not in t: print("   dialog text:", repr(t[:700]))
+    check("upgrade to this plan" in tl and "credit for unused days" in tl and "₦2,500" in t and "₦10,000" in t, w + "receipts: an upgrade shows its credit and the plan price it came off")
+    check("dispute" in tl and "awaiting merchant feedback" in tl, w + "receipts: the plan receipt shows its dispute")
+    bx = pg.eval_on_selector(".ol-modal", "e => { const r = e.getBoundingClientRect(); return [r.left, r.right, innerWidth]; }")
+    check(bx[0] >= 0 and bx[1] <= bx[2], w + "receipts: the receipt fits the screen")
+    with pg.expect_download() as dl: pg.click("text=Download PDF")
+    pdf = open(dl.value.path(), "rb").read()
+    check(pdf[:5] == b"%PDF-" and len(pdf) > 1500 and b"%%EOF" in pdf[-20:], w + "receipts: Download PDF gives a real PDF file")
+    shot("receipt_plan")
+    pg.keyboard.press("Escape"); pg.wait_for_selector(".ol-modal", state="detached")
+    check(pg.locator(".ol-modal").count() == 0, w + "receipts: Escape closes the receipt")
+    pg.click("tr:has-text('2041') >> nth=-1"); pg.wait_for_selector(".ol-modal .ol-receipt")
+    t = pg.inner_text(".ol-modal")
+    check(all(x in t for x in ("Tola Tenant", "Receipt Court, Flat 7", "Rent: January rent", "Transfer", "BANK-REF-77", "2041", "Paid")), w + "receipts: a rent payment shows tenant, property and unit, charge, method, reference and receipt number")
+    check("080" not in t and "@" not in t, w + "receipts: the rent receipt shows no tenant phone or email")
+    pg.click("text=Close"); pg.wait_for_selector(".ol-modal", state="detached")
+    pg.click("tr:has-text('2040') >> nth=-1"); pg.wait_for_selector(".ol-modal .ol-receipt")
+    check("Voided" in pg.inner_text(".ol-modal") and "Entered twice" in pg.inner_text(".ol-modal"), w + "receipts: a voided rent payment says so, with the reason")
+    pg.keyboard.press("Escape"); pg.wait_for_selector(".ol-modal", state="detached")
+
     # --- health center
+    PAYOUTS[:] = [("Ada Nwosu", "waiting"), ("Bode Landlord", "verified")]; VERIFIED.clear()
+    CLEAN.update(waiting=4, unfinished=1, stray=2, cleared_calls=0)      # each screen width starts with the same leftovers
     nav("health-center")
     check("Health center" in pg.inner_text("body") and "Leases with no charges" in pg.inner_text("body"), w + "health: the data-checks panel names leases with no charges")
     check("1 landlord past due" in pg.inner_text("body"), w + "health: the attention banner flags the past-due landlord")
     check("1 payment voided in 30 days" in pg.inner_text("body"), w + "health: the attention banner flags the voided payment")
     shot("health"); no_overflow("health")
+    pg.wait_for_timeout(300)
+    check("Landlord payout accounts" in pg.inner_text("body") and "1 waiting for verification" in pg.inner_text("body").replace("\n", " ") and "····6789" in pg.inner_text("body"), w + "health: payout accounts show who waits for verification, with only the last four digits")
+    check("0123456789" not in pg.inner_text("body"), w + "health: a full account number is never shown")
+    pg.get_by_role("button", name="Mark verified").click(); pg.wait_for_timeout(700)
+    check(len(VERIFIED) == 1 and "0 waiting for verification" in pg.inner_text("body").replace("\n", " "), w + "health: marking an account verified updates the list")
+    shot("health-payouts")
+    check("Waiting to be cleared: 4 files" in pg.inner_text("body") and "Unfinished uploads: 1" in pg.inner_text("body") and "Strays: 2 files" in pg.inner_text("body"), w + "health: the leftover-files card shows what is waiting, unfinished and stray")
+    pg.get_by_role("button", name="Clear leftover files").click(); pg.wait_for_timeout(1200)
+    check(CLEAN["cleared_calls"] == 1 and "Cleared 7 files. Nothing is left over." in pg.inner_text("body"), w + "health: clearing reports how many files went")
+    check(pg.get_by_role("button", name="Nothing to clear").is_disabled(), w + "health: with nothing left the button is switched off")
+    shot("health-cleaned"); no_overflow("health-cleaned")
 
     # --- monitoring
     nav("monitoring")
@@ -364,6 +452,7 @@ def run(pw, width):
     nav("landlords")
     check(pg.locator("tbody tr").count() == 50, w + "landlords: first page has 50 rows")
     check("1–50 of 62" in pg.locator(".adm-pager").inner_text(), w + "landlords: pager says 1–50 of 62")
+    check(pg.locator("tbody tr").first.locator("a[href^='mailto:']").count() == 1 and "@example.com" in pg.locator("tbody tr").first.inner_text(), w + "landlords: each row shows the landlord's email as a link")
     pg.get_by_role("button", name="Next").click(); pg.wait_for_timeout(500)
     check(pg.locator("tbody tr").count() == 12, w + "landlords: second page has the rest")
     pg.get_by_role("button", name="Previous").click(); pg.wait_for_timeout(400)
@@ -397,7 +486,21 @@ def run(pw, width):
 
     # --- plans
     nav("plans")
+    LAUNCH.update(beta_mode=True, admin_contact=""); CONTACT.clear(); BETA_CALLS.clear(); nav("plans")
     check(pg.locator(".adm-card").count() == 4, w + "plans: four plan cards")
+    lp = pg.locator(".adm-launch"); check("Free beta: ON" in lp.inner_text() and "7 landlords are on the Beta plan" in lp.inner_text(), w + "plans: launch settings say the free beta is on and how many landlords are on it")
+    pg.once("dialog", lambda d: DIALOGS.append(d.message)); lp.get_by_role("button", name="Switch the free beta off").click(); pg.wait_for_timeout(800)
+    check(DIALOGS and "7 landlords" in DIALOGS[-1] and "still see everything" in DIALOGS[-1] and "switch it back on" in DIALOGS[-1], w + "plans: switching the beta off asks first, saying who it affects")
+    check(BETA_CALLS == [False] and "Free beta: OFF" in pg.locator(".adm-launch").inner_text() and "counts as ended" in pg.locator(".adm-launch").inner_text(), w + "plans: confirming switches the beta off and the card says what that means")
+    pg.locator(".adm-launch").get_by_role("button", name="Switch the free beta on").click(); pg.wait_for_timeout(800)
+    check(BETA_CALLS == [False, True] and "Free beta: ON" in pg.locator(".adm-launch").inner_text(), w + "plans: and it can be switched back on")
+    pg.get_by_label("How landlords reach you for a “contact the admin” plan").fill("  WhatsApp 0803 000 0000 "); pg.locator(".adm-launch").get_by_role("button", name="Save contact line").click(); pg.wait_for_timeout(700)
+    check(LAUNCH["admin_contact"] == "WhatsApp 0803 000 0000" and "Saved." in pg.locator(".adm-launch").inner_text(), w + "plans: the contact line is saved")
+    shot("plans-launch")
+    biz = pg.locator(".adm-card", has_text="Portfolio").first
+    biz.get_by_label("Not sold online: landlords contact the admin for this plan").click(); pg.wait_for_timeout(700)
+    check("portfolio" in CONTACT and "contact the admin" in pg.locator(".adm-card", has_text="Portfolio").first.inner_text().lower(), w + "plans: a plan can be set to contact-the-admin only, and its card says so")
+    check(pg.locator(".adm-card", has_text="Free beta").get_by_label("Not sold online: landlords contact the admin for this plan").count() == 0, w + "plans: the free plan cannot be set to contact-the-admin")
     card = pg.locator(".adm-card", has_text="Starter").first
     check("on sale" in card.inner_text().lower() and "not on sale" not in card.inner_text().lower(), w + "plans: a paid plan that is active is on sale")
     check("on sale" in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower() and "not on sale" not in pg.locator(".adm-card", has_text="Growth").first.inner_text().lower(), w + "plans: no Paystack code is needed for a plan to be on sale")

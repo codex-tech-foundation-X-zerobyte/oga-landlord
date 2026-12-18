@@ -20,6 +20,8 @@ export interface MediaRow {
   id: string; owner_id: string; property_id: string; unit_id: string | null; kind: MediaKind; mime: string;
   storage_path: string; thumb_path: string | null; size_bytes: number; caption: string | null;
   status: "pending" | "ready"; sort_order: number; created_at: string;
+  /** who added it: the landlord, or the agent who uploaded it */
+  created_by?: string | null;
 }
 
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
@@ -58,14 +60,14 @@ export function fitWithin(w: number, h: number, max: number): { w: number; h: nu
   return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
 }
 
-export interface Usage { propertyFiles: number; propertyVideos: number; ownerBytes: number; /** this landlord's allowance in bytes; the beta's 250 MB when not known */ ownerLimit?: number }
+export interface Usage { propertyFiles: number; propertyVideos: number; ownerBytes: number; /** this landlord's allowance in bytes; the beta's 250 MB when not known */ ownerLimit?: number; /** an agent is told it is the landlord's space, not theirs */ byAgent?: boolean }
 
 /** Whether `count` more files of this kind would fit, going by what the app knows. The database has the last word. */
 export function roomFor(usage: Usage, kind: MediaKind, incoming: { files: number; videos: number; bytes: number }): { ok: true } | { ok: false; reason: string } {
   if (usage.propertyFiles + incoming.files > LIMITS.perProperty) return { ok: false, reason: `A property can hold ${LIMITS.perProperty} photos and videos. Remove some first.` };
   if (kind === "video" && usage.propertyVideos + incoming.videos > LIMITS.videosPerProperty) return { ok: false, reason: `A property can hold ${LIMITS.videosPerProperty} videos. Remove one first.` };
   const limit = usage.ownerLimit ?? LIMITS.ownerBytes;
-  if (usage.ownerBytes + incoming.bytes > limit) return { ok: false, reason: `You have used your ${formatBytes(limit)} of photo and video space. Remove some files first, or move to a bigger plan.` };
+  if (usage.ownerBytes + incoming.bytes > limit) return { ok: false, reason: usage.byAgent ? `The landlord’s ${formatBytes(limit)} of photo and video space is full. Ask the landlord to remove some files.` : `You have used your ${formatBytes(limit)} of photo and video space. Remove some files first, or move to a bigger plan.` };
   return { ok: true };
 }
 
@@ -103,3 +105,20 @@ export const stepIndex = (i: number, delta: 1 | -1, n: number) => (n <= 0 ? 0 : 
 
 /** Seconds as "0:42". */
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+/** What is needed to choose a cover picture. */
+export type CoverRow = Pick<MediaRow, "property_id" | "unit_id" | "kind" | "thumb_path" | "status" | "sort_order" | "created_at">;
+
+const photos = (rows: CoverRow[]) => rows.filter((r) => r.kind === "photo" && r.status === "ready" && r.thumb_path).sort((a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at));
+
+/** The cover of a property: the first photo of the building itself, else the first photo of any of its units. Null when there is none. */
+export function propertyCoverPath(rows: CoverRow[], propertyId: string): string | null {
+  const mine = photos(rows.filter((r) => r.property_id === propertyId));
+  return (mine.find((r) => r.unit_id === null) ?? mine[0])?.thumb_path ?? null;
+}
+
+/** The cover of one unit: its own first photo, else the building's first photo, else nothing (never another unit's picture). */
+export function unitCoverPath(rows: CoverRow[], propertyId: string, unitId: string): string | null {
+  const mine = photos(rows.filter((r) => r.property_id === propertyId));
+  return (mine.find((r) => r.unit_id === unitId) ?? mine.find((r) => r.unit_id === null))?.thumb_path ?? null;
+}

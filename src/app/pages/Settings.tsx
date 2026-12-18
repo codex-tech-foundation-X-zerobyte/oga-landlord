@@ -1,3 +1,4 @@
+import { PayoutAccountCard } from "../landlord/PayoutAccountCard";
 import { Link } from "react-router-dom";
 import { SetupChecklist } from "../SetupChecklist";
 import { useState, type FormEvent } from "react";
@@ -77,6 +78,8 @@ export function Settings() {
         <button className="bt dark" type="submit" disabled={busy}>Save changes</button>
         <p className="msg" role="status">{msg}</p>
       </form>
+
+      {profile.role === "landlord" && <PayoutAccountCard />}
 
       <div className="card setcard">
         <h2>Session</h2>

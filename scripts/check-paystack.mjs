@@ -90,6 +90,7 @@ await ok("errors: the browser only ever hears one of four safe words, or 'unavai
   assert.equal(p.safeError("already_subscribed"), "already_subscribed");
   assert.equal(p.safeError("ERROR: plan_unavailable (P0001)"), "plan_unavailable");
   assert.equal(p.safeError("rate_limited"), "rate_limited");
+  assert.equal(p.safeError("change_at_period_end"), "change_at_period_end");
   assert.equal(p.safeError('relation "billing_checkouts" does not exist'), "unavailable");
   assert.equal(p.safeError(undefined), "unavailable");
   assert.equal(p.safeError({ message: "already_subscribed" }), "unavailable");
@@ -100,6 +101,50 @@ await ok("CORS: only the app's own address is allowed", () => {
   assert.equal(p.corsHeaders(null, "https://app.example.test")["Access-Control-Allow-Origin"], undefined);
   assert.equal(p.corsHeaders("https://app.example.test", "not a url")["Access-Control-Allow-Origin"], undefined);
   assert.equal(p.corsHeaders("https://app.example.test", "")["Access-Control-Allow-Origin"], undefined);
+});
+
+await ok("events: a payment keeps the transaction id, channel and fee, and still drops card details", () => {
+  const e = p.normalizeEvent(charge({}, { id: 302961, channel: "card", fees: 1125, authorization: { last4: "4081", bin: "408408" } }));
+  assert.equal(e.data.transaction_id, "302961");
+  assert.equal(e.data.channel, "card");
+  assert.equal(e.data.fees_kobo, 1125);
+  assert.ok(!JSON.stringify(e).includes("4081") && !JSON.stringify(e).includes("408408"));
+});
+await ok("events: a missing or bad id, channel or fee is dropped, never guessed (Paystack often sends fees as null)", () => {
+  for (const id of [-1, 0, 1.5, "abc", null, 2 ** 60, "1".repeat(21)]) assert.equal(p.normalizeEvent(charge({}, { id })).data.transaction_id, undefined, String(id));
+  for (const fees of [null, -1, 1.5, "1125", NaN]) assert.equal(p.normalizeEvent(charge({}, { fees })).data.fees_kobo, undefined, String(fees));
+  for (const channel of [5, null, "", "x".repeat(201)]) assert.equal(p.normalizeEvent(charge({}, { channel })).data.channel, undefined, String(channel));
+  assert.equal(p.normalizeEvent(charge({}, { id: 302961 })).data.transaction_id, "302961");
+});
+const invoice = (dataOver = {}) => ({ event: "invoice.update", data: { invoice_code: "INV_1", amount: 750000, paid: true, status: "success", period_start: "2027-01-12T00:00:00.000Z", period_end: "2027-02-11T00:00:00.000Z",
+  subscription: { subscription_code: "SUB_abc123", next_payment_date: "2027-02-12T00:00:00.000Z", status: "active" }, customer: { customer_code: "CUS_1", email: "o@x.test" }, transaction: { reference: "ol_1", amount: 750000 }, ...dataOver } });
+await ok("events: a paid invoice update gives only the subscription and its next charge date", () => {
+  assert.deepEqual(p.normalizeEvent(invoice()), { kind: "invoice_update", data: { subscription_code: "SUB_abc123", customer_code: "CUS_1", next_payment_date: "2027-02-12T00:00:00.000Z" } });
+  assert.ok(!JSON.stringify(p.normalizeEvent(invoice())).includes("o@x.test"));
+});
+await ok("events: an invoice that is not paid, or names no subscription, adds nothing", () => {
+  for (const paid of [false, undefined, "true", null]) assert.equal(p.normalizeEvent(invoice({ paid })), null, String(paid));
+  assert.equal(p.normalizeEvent(invoice({ subscription: {} })).data.subscription_code, undefined);
+  assert.equal(p.normalizeEvent(invoice({ subscription: { subscription_code: "x".repeat(201), next_payment_date: 5 } })).data.next_payment_date, undefined);
+});
+const dispute = (name = "charge.dispute.create", dataOver = {}) => ({ event: name, data: { id: 9876, status: "awaiting-merchant-feedback", resolution: null, category: "chargeback", currency: "NGN", refund_amount: 750000,
+  dueAt: "2027-01-15T18:00:00.000Z", resolvedAt: null, created_at: "2027-01-12T10:05:00.000Z", transaction: { id: 302961, reference: "ol_1", amount: 750000, currency: "NGN" },
+  customer: { email: "o@x.test", phone: "080" }, ...dataOver } });
+await ok("events: the three dispute events are understood, with only the fields we keep", () => {
+  const c = p.normalizeEvent(dispute());
+  assert.deepEqual(c, { kind: "dispute_create", data: { dispute_id: "9876", status: "awaiting-merchant-feedback", category: "chargeback", currency: "NGN", reference: "ol_1", transaction_id: "302961",
+    amount_kobo: 750000, refund_amount_kobo: 750000, due_at: "2027-01-15T18:00:00.000Z", opened_at: "2027-01-12T10:05:00.000Z" } });
+  assert.equal(p.normalizeEvent(dispute("charge.dispute.remind")).kind, "dispute_remind");
+  const r = p.normalizeEvent(dispute("charge.dispute.resolve", { status: "resolved", resolution: "merchant-accepted", resolvedAt: "2027-01-20T09:00:00.000Z" }));
+  assert.equal(r.kind, "dispute_resolve");
+  assert.equal(r.data.resolution, "merchant-accepted");
+  assert.equal(r.data.resolved_at, "2027-01-20T09:00:00.000Z");
+  assert.ok(!JSON.stringify([c, r]).includes("o@x.test") && !JSON.stringify([c, r]).includes("080"), "no customer details");
+});
+await ok("events: a dispute with no usable id is still passed on so the database can refuse it, and other dispute events are ignored", () => {
+  assert.equal(p.normalizeEvent(dispute("charge.dispute.create", { id: "nope" })).data.dispute_id, undefined);
+  assert.equal(p.normalizeEvent(dispute("charge.dispute.create", { transaction: null })).data.reference, undefined);
+  assert.equal(p.normalizeEvent({ event: "charge.dispute.something_new", data: { id: 1 } }), null);
 });
 
 console.log(`\nALL ${n} PAYSTACK CHECKS PASSED`);

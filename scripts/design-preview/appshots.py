@@ -62,13 +62,19 @@ for t in DB["tenants"]: t.update(user_id=None, portal_access=False)
 DB["tenants"][0].update(user_id=uid(500), portal_access=True)   # one tenant has already joined the portal
 DB["tenant_invites"] = []
 DB["plans"] = [dict(code="beta", name="Beta", price_kobo=0, max_units=50, max_agents=5, tenant_portal=True, active=True),
-               dict(code="starter", name="Starter", price_kobo=750000, max_units=10, max_agents=1, tenant_portal=False, active=True),
-               dict(code="growth", name="Growth", price_kobo=1500000, max_units=30, max_agents=5, tenant_portal=True, active=True),
-               dict(code="portfolio", name="Portfolio", price_kobo=2500000, max_units=100, max_agents=20, tenant_portal=True, active=True)]
-DB["subscriptions"] = [dict(owner_id=UID, plan_code="growth", status="active", current_period_end="2027-02-12T00:00:00+00:00", paystack_subscription_code=None if os.environ.get("NOSUB") else "SUB_abc123", cancels_at_period_end=False)]
+               dict(code="starter", name="Basic", price_kobo=1000000, max_units=10, max_agents=1, tenant_portal=False, active=True, media_mb=250),
+               dict(code="growth", name="Pro", price_kobo=1500000, max_units=30, max_agents=5, tenant_portal=True, active=True, media_mb=1000),
+               dict(code="portfolio", name="Business", price_kobo=2500000, max_units=100, max_agents=20, tenant_portal=True, active=True, media_mb=5000, contact_admin=True)]
+DB["subscriptions"] = [dict(owner_id=UID, plan_code="beta" if os.environ.get("BETAUSER") else "growth", status="trialing" if os.environ.get("BETAUSER") else "active", current_period_end="2027-02-12T00:00:00+00:00", paystack_subscription_code=None if os.environ.get("NOSUB") else "SUB_abc123", cancels_at_period_end=False)]
 DB["agent_assignments"] = DB.get("agent_assignments", [])
 DB["billing_checkouts"] = []
 DB["agreement_templates"] = [dict(state="Enugu", version=1, title="Tenancy Agreement", lawyer_reviewed_at="2026-12-03T10:00:00+00:00", body='This Tenancy Agreement is made on {{agreement_date}} in {{state}} State, Nigeria.\n\n# 1. THE PARTIES\n\n(1) {{landlord_name}} of {{landlord_address}} (the "Landlord"); and\n\n(2) {{tenant_name}} of {{tenant_address}}, telephone {{tenant_phone}} (the "Tenant").\n\n# 2. THE PREMISES\n\nThe Landlord lets to the Tenant {{unit_label}} at {{property_name}}, {{property_address}} (the "Premises").\n\n# 3. THE TERM\n\nThe tenancy begins on {{start_date}} and ends on {{end_date}}, unless it ends earlier in line with this agreement or the law.\n\n# 4. RENT\n\nThe Tenant shall pay rent of {{annual_rent}} ({{annual_rent_words}}) a year, payable {{payment_frequency}}. Payment is made to the account or in the way the Landlord gives in writing, and the Landlord shall give a receipt for every payment.\n\n# 5. CAUTION FEE\n\nThe Tenant has paid or shall pay a caution fee of {{caution_amount}} ({{caution_amount_words}}). Reviewed wording goes here.\n\n# 6. USE OF THE PREMISES\n\nThe Tenant shall use the Premises only as a residence, shall not carry on any business there without the Landlord\'s written consent, and shall not cause nuisance or annoyance to neighbours.\n\n# 7. CARE OF THE PREMISES\n\nThe Tenant shall keep the inside of the Premises clean and in good condition, shall tell the Landlord promptly of any damage or fault, and shall pay for damage caused by the Tenant or the Tenant\'s visitors, apart from fair wear and tear. The Landlord shall keep the structure, roof and shared parts in good repair.\n\n# 8. UTILITIES AND CHARGES\n\nThe Tenant shall pay for electricity, water supply and refuse charges used at the Premises unless the Landlord has agreed in writing to pay them. Reviewed wording goes here.\n\n# 9. SUBLETTING AND ASSIGNMENT\n\nThe Tenant shall not sublet, share or give up possession of any part of the Premises, or assign this agreement, without the Landlord\'s written consent.\n\n# 10. ENTRY BY THE LANDLORD\n\nThe Landlord may enter the Premises to inspect or repair after giving the Tenant reasonable notice, except in an emergency.\n\n# 11. ENDING THE TENANCY\n\nReviewed wording goes here. The Tenant shall give up the Premises in good condition at the end of the tenancy and return all keys.\n\n# 12. GOVERNING LAW AND DISPUTES\n\nReviewed wording goes here.\n\n# 13. GENERAL\n\nThis agreement is the whole agreement between the parties about the Premises. A change to it is valid only if it is in writing and signed by both parties. Each party confirms that they have read and understood this agreement and have had the chance to take advice before signing it.')]
+_t = DB["agreement_templates"][0]; _l0 = DB["leases"][0]
+DB["lease_agreements"] = ([] if os.environ.get("NOCOPY") else [dict(id=uid(800), owner_id=UID, lease_id=_l0["id"], version=1, template_state="Enugu", template_version=1, template_title=_t["title"], template_body=_t["body"], reviewed_on="2026-12-03",
+    created_at=d(-2)+"T10:00:00+00:00",
+    filled_values=dict(agreement_date="12 December 2026", state="Enugu", landlord_name="Chinedu Okeke", landlord_address="5 Market Road, Enugu", tenant_name="Mrs. Ada Okafor", tenant_address="Flat 1, Okeke Court", tenant_phone="+2348031110001",
+      unit_label="Flat 1", property_name="Okeke Court", property_address="14 Zik Avenue, GRA", start_date="1 June 2026", end_date="31 May 2027", annual_rent="N600,000.00", annual_rent_words="Six Hundred Thousand Naira",
+      payment_frequency="once a year", caution_amount="N50,000.00", caution_amount_words="Fifty Thousand Naira"))])
 def _req(n, tenant_i, title, details, status, days_ago):
     t = DB["tenants"][tenant_i]; l = [x for x in DB["leases"] if x["tenant_id"] == t["id"]][0]
     ts = (datetime.date.today() - datetime.timedelta(days=days_ago)).isoformat() + "T09:30:00+00:00"
@@ -94,7 +100,7 @@ if os.environ.get("AGENT"):
     keep = {l["tenant_id"] for l in DB["leases"]}
     DB["tenants"] = [t for t in DB["tenants"] if t["id"] in keep]
     RPC["list_my_connections"] = [dict(id=uid(901), owner_id="22222222-2222-2222-2222-222222222222", agent_id=UID, my_role="agent", status="active", other_name="Chinedu Okeke", other_connect_id="OGA-L-K7M2PQ9R", other_role="landlord",
-        property_id=SHARED, property_name="Okeke Court", can_record_payments=True, can_manage_tenants=False, can_edit_rent=False, created_at=d(-30)+"T09:00:00Z")]
+        property_id=SHARED, property_name="Okeke Court", can_record_payments=True, can_manage_tenants=False, can_edit_rent=False, can_upload_media=bool(os.environ.get("AGENTUP")), created_at=d(-30)+"T09:00:00Z")]
     RPC["list_connection_requests"] = [dict(id=uid(902), direction="incoming", status="pending", other_name="Amaka Dike", other_connect_id="OGA-L-M3R5PQ7K", other_role="landlord", property_id=None, property_name=None,
         can_record_payments=True, can_manage_tenants=True, can_edit_rent=False, message="Please help me collect rent at Peace Villa.", created_at=d(-1)+"T09:00:00Z", expires_at=d(6)+"T09:00:00Z")]
     for r in DB["properties"] + DB["units"] + DB["leases"] + DB["charge_balances"] + DB["payments"]: r["owner_id"] = "22222222-2222-2222-2222-222222222222"
@@ -135,6 +141,14 @@ def handle(route, request):
     p = url.path
     if p.startswith("/auth/v1/"):
         return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps({"id": UID, "email": "chinedu@example.com", "aud": "authenticated"}))
+    if p == "/rest/v1/rpc/public_settings":
+        return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps(dict(beta_mode=not os.environ.get("BETAOFF"), admin_contact="WhatsApp 0803 000 0000")))
+    if p == "/rest/v1/rpc/billing_quote":
+        plan = json.loads(request.post_data or "{}").get("p_plan")      # Growth with 60 days left: a month's credit is the full 15,000
+        quote = dict(starter=dict(out_kind="downgrade", out_price_kobo=750000, out_credit_kobo=0, out_amount_kobo=750000),
+                     growth=dict(out_kind="renew", out_price_kobo=1500000, out_credit_kobo=0, out_amount_kobo=1500000),
+                     portfolio=dict(out_kind="upgrade", out_price_kobo=2500000, out_credit_kobo=1500000, out_amount_kobo=1000000)).get(plan)
+        return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps([dict(out_plan_code=plan, out_ends_at="2027-03-14T00:00:00+00:00", **quote)] if quote else []))
     if p.startswith("/rest/v1/rpc/"):
         return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps(RPC.get(p.split("/")[-1], [])))
     if p.startswith("/rest/v1/"):
@@ -187,6 +201,9 @@ if __name__ == "__main__":
                     pg.goto("http://127.0.0.1:4174" + path, wait_until="networkidle"); pg.wait_for_timeout(900)
                     name = f"{prefix}_{path.strip('/').replace('/','-') or 'root'}_{w}"
                     pg.screenshot(path=f"{SHOTS}/{name}.png", full_page=not os.environ.get("VIEW"))
+                    if os.environ.get("CONTRAST"):
+                        bad = pg.evaluate(open(os.path.join(os.path.dirname(__file__), "contrast.js")).read())
+                        if bad: print("LOWCONTRAST", name, bad)
                     print("saved", name, "errors:", [e for e in errs][:2]); pg.close()
                 ctx.close()
             b.close()

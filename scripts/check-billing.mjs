@@ -81,7 +81,7 @@ ok("only real https paystack.com addresses are followed", () => {
   for (const bad of ["http://checkout.paystack.com/a", "https://evil.test/paystack.com", "https://paystack.com.evil.test/x", "https://paystack.com@evil.test/", "https://user:pw@paystack.com/", "javascript:alert(1)", " https://checkout.paystack.com/a", "https://checkout.paystack.com/a b", "", null, undefined, 5, "//checkout.paystack.com/a", "https://evilpaystack.com/"]) assert.equal(b.isPaystackUrl(bad), false, String(bad));
 });
 ok("every payment error word has a calm message and unknown ones never leak", () => {
-  for (const code of ["already_subscribed", "plan_unavailable", "rate_limited", "not_allowed", "not_signed_in", "no_subscription", "payment_unavailable"]) assert.ok(b.checkoutMessage(code).length > 20, code);
+  for (const code of ["already_subscribed", "plan_unavailable", "rate_limited", "not_allowed", "not_signed_in", "no_subscription", "payment_unavailable", "change_at_period_end"]) assert.ok(b.checkoutMessage(code).length > 20, code);
   assert.match(b.checkoutMessage("payment_unavailable"), /Nothing was charged/);
   for (const weird of ["relation \"x\" does not exist", undefined, null, 5, {}, "constructor", "__proto__", "toString"]) assert.match(b.checkoutMessage(weird), /Something went wrong\. Nothing was charged/);
 });
@@ -90,5 +90,44 @@ ok("a checkout status maps to what the page does next", () => {
   assert.equal(b.outcomeOf("failed"), "failed");
   assert.equal(b.outcomeOf("pending"), "waiting");
   for (const x of [undefined, null, "", "refunded"]) assert.equal(b.outcomeOf(x), "unknown");
+});
+const q = (o) => ({ out_kind: "upgrade", out_plan_code: "portfolio", out_price_kobo: 2500000, out_credit_kobo: 750000, out_amount_kobo: 1750000, out_ends_at: "2027-02-12T00:00:00Z", ...o });
+ok("with no paid plan running, or no quote, a plan card is the plain Subscribe button", () => {
+  assert.deepEqual(b.planChoice(null, "Growth", null), { button: "Subscribe", note: "", disabled: false });
+  assert.deepEqual(b.planChoice(q({ out_kind: "new" }), "Growth", "2027-02-12T00:00:00Z"), { button: "Subscribe", note: "", disabled: false });
+});
+ok("an upgrade shows the amount to pay and the credit for the days left", () => {
+  const c = b.planChoice(q({}), "Growth", "2027-02-12T00:00:00Z");
+  assert.match(c.button, /^Upgrade for .*17,500/); assert.match(c.note, /7,500.*Growth/); assert.equal(c.disabled, false);
+  assert.doesNotMatch(b.planChoice(q({ out_credit_kobo: 0, out_amount_kobo: 2500000 }), "Growth", null).note, /off for/);
+});
+ok("renewing the same plan says no days are lost and when the month is added", () => {
+  const c = b.planChoice(q({ out_kind: "renew", out_credit_kobo: 0, out_amount_kobo: 1500000 }), "Growth", "2027-02-12T00:00:00Z");
+  assert.equal(c.button, "Add another month"); assert.match(c.note, /after .*2027/); assert.match(c.note, /lose none/);
+});
+ok("a cheaper plan has no button and says when it opens", () => {
+  const c = b.planChoice(q({ out_kind: "downgrade", out_credit_kobo: 0 }), "Portfolio", "2027-02-12T00:00:00Z");
+  assert.equal(c.button, null); assert.equal(c.disabled, true); assert.match(c.note, /when Portfolio ends on .*2027/);
+});
+const betaSub = { owner_id: "o", plan_code: "beta", status: "trialing", current_period_end: null, paystack_subscription_code: null, cancels_at_period_end: false };
+ok("when the beta is on, a beta landlord sees the usual free-plan message", () => {
+  assert.equal(b.subscriptionState(betaSub, { code: "beta", name: "Free beta", price_kobo: 0 }, true).headline, "Free beta");
+  assert.equal(b.billingNotice(betaSub, "2027-01-10", true), null);
+});
+ok("when the beta is off, a beta landlord is told it has ended and what that means", () => {
+  const st = b.subscriptionState(betaSub, { code: "beta", name: "Free beta", price_kobo: 0 }, false);
+  assert.equal(st.headline, "The free beta has ended"); assert.equal(st.tone, "bad"); assert.match(st.detail, /still see everything/);
+  const n = b.billingNotice(betaSub, "2027-01-10", false);
+  assert.ok(n); assert.match(n.title, /beta has ended/i); assert.match(n.detail, /paused/);
+});
+ok("a landlord on a paid plan never sees the beta message", () => {
+  const paid = { ...betaSub, plan_code: "growth", status: "active", current_period_end: "2027-03-01T00:00:00Z" };
+  assert.notEqual(b.subscriptionState(paid, { code: "growth", name: "Pro", price_kobo: 1500000 }, false).headline, "The free beta has ended");
+  assert.equal(b.billingNotice(paid, "2027-01-10", false), null);
+});
+ok("a contact-the-admin plan has no button and says how to reach the admin", () => {
+  const c = b.contactChoice("  WhatsApp 0803 000 0000 ");
+  assert.equal(c.button, null); assert.equal(c.disabled, true); assert.match(c.note, /WhatsApp 0803 000 0000/);
+  assert.match(b.contactChoice("").note, /Contact the Oga Landlord admin/);
 });
 console.log(`\nALL ${n} BILLING CHECKS PASSED`);

@@ -157,6 +157,17 @@ export function Agents() {
     await load();
   }
 
+  async function setUpload(c: ConnectionRow, on: boolean) {
+    setBusy(true);
+    const { data, error: err } = await supabase.from("agent_assignments").update({ can_upload_media: on }).eq("id", c.id).select("id");
+    setBusy(false);
+    if (err) return setError(friendlyError(err));
+    if (!data || data.length === 0) return setError("You don’t have permission to do that.");
+    setError("");
+    setNote(on ? `${c.other_name} can now add photos and videos.` : `${c.other_name} can no longer add photos and videos.`);
+    await load();
+  }
+
   const incoming = (requests ?? []).filter((r) => r.direction === "incoming" && r.status === "pending");
   const outgoing = (requests ?? []).filter((r) => r.direction === "outgoing" && r.status === "pending");
   const history = (requests ?? []).filter((r) => r.status !== "pending").slice(0, 10);
@@ -211,6 +222,7 @@ export function Agents() {
             <span className={c.status === "active" ? "pill good" : "pill warn"}>{c.status === "active" ? "Active" : "Paused"}</span>
           </div>
           <span className="muted">{permissionList(c).join(" · ")}</span>
+          <label className="check"><input type="checkbox" checked={c.can_upload_media === true} disabled={busy} onChange={(e) => void setUpload(c, e.target.checked)} /> Can add photos and videos (they count against your space)</label>
           <div className="row">
             {c.status === "active"
               ? <button className="bt mini" type="button" onClick={() => void change(c, "paused")} disabled={busy}>Pause</button>

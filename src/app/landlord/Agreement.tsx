@@ -7,6 +7,7 @@ import { saveFile } from "../lib/download";
 import { friendlyError } from "../lib/errors";
 import { formatDate } from "../lib/format";
 import { todayIso } from "../lib/money";
+import { SAVED_COLUMNS, saveFailure, savedPdf, type SavedAgreement } from "../lib/savedAgreement";
 import { supabase } from "../supabase";
 
 interface Lease { id: string; owner_id: string; tenant_id: string; unit_id: string; property_id: string; start_date: string; end_date: string; rent_kobo: number; rent_cycle: string; caution_kobo: number }
@@ -24,6 +25,7 @@ export function Agreement() {
   const [error, setError] = useState("");
   const [manual, setManual] = useState<Partial<Record<(typeof MANUAL_FIELDS)[number], string>>>({});
   const [note, setNote] = useState("");
+  const [saved, setSaved] = useState<SavedAgreement[]>([]);
   const today = useMemo(() => todayIso(), []);
 
   useEffect(() => {
@@ -56,6 +58,11 @@ export function Agreement() {
     return () => { live = false; };
   }, [leaseId]);
 
+  const loadSaved = () => supabase.from("lease_agreements").select(SAVED_COLUMNS).eq("lease_id", leaseId).order("version", { ascending: false })
+    .then(({ data: list }) => setSaved((list ?? []) as SavedAgreement[]));
+  useEffect(() => { void loadSaved(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leaseId]);
+
   const tpl = data?.template ?? null;
   const filled = useMemo(() => {
     if (!data || !tpl) return null;
@@ -77,14 +84,26 @@ export function Agreement() {
   const asked = tpl ? placeholdersIn(tpl.body).filter((n): n is (typeof MANUAL_FIELDS)[number] => (MANUAL_FIELDS as readonly string[]).includes(n)) : [];
   const problem = filled ? blockingProblem(filled) : null;
 
-  function download() {
+  async function download() {
     if (!data || !tpl || !filled || problem) return;
     const bytes = buildAgreementPdf({
       title: tpl.title, text: filled.text, place: [data.unit, data.property.name].filter(Boolean).join(", "), landlordName: data.landlordName,
       tenantName: data.tenant.full_name, templateVersion: tpl.version, reviewedOn: formatDate(tpl.lawyer_reviewed_at.slice(0, 10)),
     });
     saveFile(bytes, `Tenancy agreement - ${data.tenant.full_name}.pdf`, "application/pdf");
-    setNote("PDF saved to your downloads. Print it, read it through together, and sign it with a witness each.");
+    // Keep a copy for your records (and for the tenant's portal). The PDF is already yours even if this step fails.
+    const values = agreementValues({
+      today, landlordName: data.landlordName, tenantName: data.tenant.full_name, tenantPhone: data.tenant.phone,
+      propertyName: data.property.name, propertyAddress: data.property.address, unitLabel: data.unit, state: data.property.state,
+      rentKobo: data.lease.rent_kobo, rentCycle: data.lease.rent_cycle, startDate: data.lease.start_date, endDate: data.lease.end_date,
+      cautionKobo: data.lease.caution_kobo, manual,
+    });
+    const { error: failure } = await supabase.rpc("save_lease_agreement", { p_lease: data.lease.id, p_values: values });
+    if (failure) setNote(`PDF saved to your downloads. ${saveFailure(failure.message)}`);
+    else {
+      setNote("PDF saved to your downloads, and a copy is kept below. Print it, read it through together, and sign it with a witness each.");
+      void loadSaved();
+    }
   }
 
   return (
@@ -124,8 +143,21 @@ export function Agreement() {
           {problem && <p className="msg" role="alert">{problem}</p>}
           {note && <p className="msg ok" role="status">{note}</p>}
           <div className="row">
-            <button className="bt dark" type="button" disabled={problem !== null} onClick={download}>Download PDF</button>
+            <button className="bt dark" type="button" disabled={problem !== null} onClick={() => void download()}>Download PDF</button>
           </div>
+          {saved.length > 0 && (
+            <div className="card">
+              <h2>Saved copies</h2>
+              <p className="muted">Each time you make an agreement a copy is kept here. If your tenant uses the portal, they can read the newest copy there.</p>
+              {saved.map((a) => (
+                <div key={a.id} className="rowcard plain">
+                  <span className="sic blue"><Icon name="file" size={20} /></span>
+                  <span className="who2"><strong>Version {a.version}</strong><small>Saved {formatDate(a.created_at.slice(0, 10))} · template version {a.template_version}</small></span>
+                  <button className="bt" type="button" onClick={() => saveFile(savedPdf(a), `Tenancy agreement - ${data.tenant.full_name} - v${a.version}.pdf`, "application/pdf")}>Download</button>
+                </div>
+              ))}
+            </div>
+          )}
           <p className="muted">Read the agreement with your tenant before anyone signs. It is not a substitute for advice from your own lawyer.</p>
         </>
       )}

@@ -11,7 +11,7 @@ Use **test mode** for Paystack throughout, and switch to live only in step 9.
 ## 0. Before you start
 
 - [ ] A **Supabase** account, and a password manager for the database password.
-- [ ] A **host for the website**: Cloudflare Pages or Netlify work with no extra files (`public/_redirects` and `public/_headers` are already there). Vercel needs one rewrite (see step 4).
+- [ ] A **host for the website**: Cloudflare Pages or Netlify work with no extra files (`public/_redirects` and `public/_headers` are already there). Vercel is covered by `vercel.json` (see step 4).
 - [ ] A **domain** you control, and the address you will use, for example `https://app.yourdomain.ng` (no trailing slash). Below this is `SITE`.
 - [ ] A **Paystack** business account (test mode is enough for now).
 - [ ] An **email-sending service** for sign-up and password-reset emails (Resend, Brevo, Mailgun, SendGrid or similar). Supabase's built-in sender is only for trying things out: its limit is very low and the emails often land in spam.
@@ -51,6 +51,10 @@ starting *MEDIA POLICIES NOT CREATED*; it does not stop, and the later migration
 statements from the end of `supabase/migrations/0015_property_media.sql` (the lines between `begin` and `exception`) in the SQL editor, then
 re-run the last two checks above.
 
+Migration 0023 (agents who may add photos and videos) replaces those same three storage policies. If `db push` prints *MEDIA POLICIES NOT UPDATED*, run the
+statements in the last block of `supabase/migrations/0023_agent_media_upload.sql` (the lines between `begin` and `exception`) in the SQL editor too, or an
+agent allowed to upload will be refused at the upload step (everything else keeps working).
+
 ## 3. Sign-in settings (Authentication in the dashboard)
 
 - [ ] **Site URL** = `SITE`. **Redirect URLs**: add `SITE/**` (sign-up confirmation and password-reset links come back here).
@@ -76,7 +80,7 @@ Build settings on the host:
 | Variable `VITE_SUPABASE_ANON_KEY` | the **anon** key |
 
 - Cloudflare Pages and Netlify: nothing else. `public/_redirects` makes `/app`, `/login` and `/admin` work when opened or refreshed, and `public/_headers` stops other sites framing yours.
-- Vercel: add `vercel.json` with `{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }` and set the headers from `public/_headers` in the project settings.
+- Vercel: nothing else. `vercel.json` (already in the project) holds the single-page rewrite AND the same security headers as `public/_headers`, so they apply on Vercel with no dashboard settings. `node scripts/check-headers.mjs` proves the two files agree. After a deploy, `scripts/smoke-live.mjs` should show "Framing by other sites is blocked".
 - Attach your domain and make sure it is served over https.
 
 Then, from this project folder, run the outside check:
@@ -199,3 +203,26 @@ Also look at the Supabase logs for repeated errors, and the Landlords tab for pe
 3. Which lawyer will review the agreement wording, and for which states first?
 4. Which domain and host will the site use?
 5. When does the free beta end, and how will beta landlords be moved onto a paid plan? (The tool exists: **Admin → Landlords → Change plan**, one landlord at a time, with a reason that goes in the activity log. It does not charge anyone and does not email anyone, so tell the landlord first. A landlord with a live Paystack subscription linked cannot be changed this way; they cancel under Manage billing first. A landlord who only paid once can be changed, since nothing renews.)
+
+
+## Added 14 December 2026 (migrations 0024 and 0025)
+1. `supabase db push` applies 0021 to 0030 in order.
+2. Deploy two functions: `supabase functions deploy admin-media-cleanup` and, because the shared file `_shared/paystack.ts` gained an error word, `supabase functions deploy paystack-checkout` (the webhook and paystack-manage do not need it).
+3. Admin → Health center → Capacity should show "Leftover photo and video files". Click "Clear leftover files" once and read the message.
+4. Samuel must approve the plan-change rule before this goes live: see "Changing plan" in CONTINUE.md section 5 (renewals add a month after the days left; upgrades get a credit for unused days; cheaper plans open when the current plan ends). With a real test-mode payment, upgrade from a cheaper plan and check the amount Paystack asks for is the reduced one.
+
+## Added 16 December 2026 (migrations 0026, 0027, 0028)
+- 0026 and 0027 need nothing else (the admin receipt shows the plan credit; the admin Landlords list shows emails).
+- 0028 creates the private bucket `payment-proofs` and two storage policies. If `db push` prints *PAYMENT PROOF BUCKET/POLICIES NOT CREATED*, create the bucket by hand (private, 5 MB limit, jpg/png/webp/pdf) and run the two `create policy` statements at the end of `supabase/migrations/0028_payment_claims.sql` in the SQL editor. Test it: as a tenant with the portal on, send a payment notice with a receipt photo; as the landlord, open Money → To confirm, view the receipt and confirm.
+
+## Added 16 December 2026 (migration 0029: online rent)
+1. Deploy `paystack-payout-account` and `paystack-rent-checkout` (new), and `paystack-webhook` again (it now routes rent payments). Same secrets as the other Paystack functions; the webhook URL in Paystack does not change.
+2. First try it in Paystack TEST mode with test keys: as a landlord, add a payout account in Settings (a test bank account), tick "Let tenants pay rent online"; as a tenant with the portal on, tap Pay online and pay with a Paystack test card. Check: the payment appears on the tenant's receipts with method "Paid online", the landlord's balance went down, and nothing was recorded twice if you resend the webhook from the Paystack dashboard.
+3. Check in the test dashboard that the transaction shows the landlord's subaccount and that Oga Landlord's share is 0 and the fee is on the subaccount. If Paystack's reply fields differ from what the functions expect (see CONTINUE.md), fix `paystack-payout-account`, `rent_apply`'s inputs in `_shared/paystack.ts` and the Deno tests together.
+4. Before launch, on Paystack's live dashboard: each new landlord's subaccount must be verified there (Subaccounts page) before their first payout is released; then press "Mark verified" in Admin → Health center → Landlord payout accounts.
+
+## Added 17 December 2026 (migration 0030: plans and the beta switch)
+1. After `db push`, open Admin → Plans. Check the three paid plans read Basic N10,000, Pro N15,000 and Business ("Contact the admin"); change anything there, it is saved straight away.
+2. In Admin → Plans → Launch settings, type the contact line landlords see on the Business plan (a WhatsApp number or email).
+3. The free beta is ON until you switch it off there. Before you switch it OFF at launch: every landlord still on the Beta plan (the card tells you how many) can still see everything but cannot add or change anything until they subscribe, and new sign-ups start the same way. Switching it back on undoes it at once.
+4. A landlord you put on the Business plan: Admin → Landlords → their row → set their plan (the existing set-subscription control).

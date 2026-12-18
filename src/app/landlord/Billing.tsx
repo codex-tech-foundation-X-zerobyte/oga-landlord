@@ -3,8 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/Icons";
 import { useAuth } from "../AuthProvider";
-import { PlanRow, SubRow, callbackReference, canSubscribe, checkoutMessage, isPaystackUrl, limitText, outcomeOf, plansForSale, priceText, subscriptionState, type Outcome } from "../lib/billing";
+import { PlanRow, SubRow, callbackReference, canSubscribe, checkoutMessage, isPaystackUrl, limitText, outcomeOf, contactChoice, planChoice, plansForSale, priceText, subscriptionState, type Outcome, type Quote } from "../lib/billing";
 import { friendlyError } from "../lib/errors";
+import { usePublicSettings } from "../lib/settings";
 import { supabase } from "../supabase";
 
 /** The error word a payment function put in its answer, if it gave one. */
@@ -29,13 +30,15 @@ export function Billing() {
   const [plans, setPlans] = useState<PlanRow[] | null>(null);
   const [sub, setSub] = useState<SubRow | null>(null);
   const [usage, setUsage] = useState<{ units: number; agents: number } | null>(null);
+  const settings = usePublicSettings();
+  const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [confirming, setConfirming] = useState<Outcome | null>(reference ? "waiting" : null);
 
   const load = useCallback(async () => {
     const [p, s, u, a] = await Promise.all([
-      supabase.from("plans").select("code, name, price_kobo, max_units, max_agents, tenant_portal, media_mb, active").order("price_kobo"),
+      supabase.from("plans").select("code, name, price_kobo, max_units, max_agents, tenant_portal, media_mb, active, contact_admin").order("price_kobo"),
       supabase.from("subscriptions").select("plan_code, status, current_period_end, paystack_subscription_code, cancels_at_period_end").maybeSingle(),
       supabase.from("units").select("id", { count: "exact", head: true }),
       supabase.from("agent_assignments").select("id", { count: "exact", head: true }).eq("status", "active"),
@@ -45,6 +48,16 @@ export function Billing() {
     setPlans((p.data ?? []) as PlanRow[]);
     setSub((s.data as SubRow | null) ?? null);
     setUsage({ units: u.count ?? 0, agents: a.count ?? 0 });
+    // What each plan would cost today for someone whose plan is paid. A failure here only means the plain Subscribe button.
+    const paidAndRunning = (s.data as SubRow | null)?.status === "active";
+    if (paidAndRunning) {
+      const codes = ((p.data ?? []) as PlanRow[]).filter((x) => x.active && x.price_kobo > 0 && !x.contact_admin).map((x) => x.code);
+      const got = await Promise.all(codes.map(async (c) => {
+        const r = await supabase.rpc("billing_quote", { p_plan: c });
+        return [c, ((r.data ?? []) as Quote[])[0]] as const;
+      }));
+      setQuotes(Object.fromEntries(got.filter((g): g is readonly [string, Quote] => !!g[1])));
+    } else setQuotes({});
   }, []);
 
   useEffect(() => {
@@ -115,7 +128,7 @@ export function Billing() {
   }
 
   const current = plans?.find((p) => p.code === sub?.plan_code) ?? null;
-  const state = subscriptionState(sub, current);
+  const state = subscriptionState(sub, current, settings.beta_mode);
   const forSale = plans ? plansForSale(plans) : [];
   const allowed = canSubscribe(sub);
 
@@ -157,18 +170,21 @@ export function Billing() {
           <div className="plangrid">
             {forSale.map((p) => {
               const mine = sub?.plan_code === p.code && sub.status === "active";
+              const choice = p.contact_admin ? contactChoice(settings.admin_contact) : planChoice(quotes[p.code] ?? null, current?.name ?? "your plan", sub?.current_period_end ?? null);
               return (
                 <div key={p.code} className={`card plancard${mine ? " current" : ""}`}>
                   <h3>{p.name}</h3>
-                  <p className="planprice">{priceText(p.price_kobo)}</p>
+                  <p className="planprice">{p.contact_admin ? "Contact the admin" : priceText(p.price_kobo)}</p>
                   <ul>
                     <li>{limitText(p.max_units, "unit", "units")}</li>
                     <li>{p.max_agents === 0 ? "No agents" : limitText(p.max_agents, "active agent", "active agents")}</li>
                     <li>{p.tenant_portal ? "Tenant portal included" : "No tenant portal"}</li>
                     <li>{p.media_mb} MB of photos and videos</li>
                   </ul>
-                  {mine ? <span className="pill good">Your plan</span> : (
-                    <button className="bt dark" type="button" disabled={!allowed || busy !== ""} onClick={() => void subscribe(p)}>{busy === p.code ? "Opening payment page…" : "Subscribe"}</button>
+                  {mine && <span className="pill good">Your plan</span>}
+                  {choice.note && <p className="muted planchange">{choice.note}</p>}
+                  {choice.button && (
+                    <button className="bt dark" type="button" disabled={!allowed || busy !== ""} onClick={() => void subscribe(p)}>{busy === p.code ? "Opening payment page…" : choice.button}</button>
                   )}
                 </div>
               );

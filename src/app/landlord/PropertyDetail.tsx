@@ -7,11 +7,11 @@ import { STATES } from "../lib/states";
 import { useAccess } from "../Access";
 import { supabase } from "../supabase";
 import { MediaSection } from "../media/Section";
-import { loadMedia, loadOwnerBytes, loadOwnerLimit, sweepOrphans, tidyMedia } from "../lib/mediaApi";
+import { loadMedia, loadOwnerBytes, loadOwnerLimit, loadPropertySpace, sweepOrphans, tidyMedia } from "../lib/mediaApi";
 import { LIMITS, type MediaRow } from "../lib/media";
 
 interface PropertyRow {
-  id: string; name: string; address: string; state: string;
+  id: string; owner_id: string; name: string; address: string; state: string;
   pay_bank_name: string | null; pay_account_name: string | null; pay_account_number: string | null; pay_note: string | null;
 }
 interface UnitRow { id: string; label: string; rent_kobo: number; rent_cycle: RentCycle }
@@ -22,7 +22,7 @@ const blank = (v: FormDataEntryValue | null) => {
 };
 
 export function PropertyDetail() {
-  const { isAgent } = useAccess();
+  const { isAgent, can } = useAccess();
   const { id = "" } = useParams();
   const { profile } = useAuth();
   const navigate = useNavigate();
@@ -35,11 +35,12 @@ export function PropertyDetail() {
   const [media, setMedia] = useState<MediaRow[]>([]);
   const [ownerBytes, setOwnerBytes] = useState(0);
   const [ownerLimit, setOwnerLimit] = useState<number>(LIMITS.ownerBytes);
+  const [agentUploads, setAgentUploads] = useState(false);     // what the database said, so a hidden button is never the safeguard
 
   const load = useCallback(async () => {
     const [p, u] = await Promise.all([
       supabase.from("properties")
-        .select("id, name, address, state, pay_bank_name, pay_account_name, pay_account_number, pay_note").eq("id", id).maybeSingle(),
+        .select("id, owner_id, name, address, state, pay_bank_name, pay_account_name, pay_account_number, pay_note").eq("id", id).maybeSingle(),
       supabase.from("units").select("id, label, rent_kobo, rent_cycle").eq("property_id", id).order("label"),
     ]);
     if (p.error || u.error) return setError(friendlyError(p.error ?? u.error));
@@ -54,6 +55,9 @@ export function PropertyDetail() {
       if (!isAgent) {
         setOwnerBytes(await loadOwnerBytes());
         setOwnerLimit(await loadOwnerLimit());
+      } else {
+        const space = await loadPropertySpace(id);     // empty unless this agent may add files here
+        if (space) { setOwnerBytes(space.used); setOwnerLimit(space.limit); setAgentUploads(true); } else setAgentUploads(false);
       }
     } catch { /* the property page still works; the pictures section just stays empty */ }
   }, [id, isAgent]);
@@ -67,6 +71,8 @@ export function PropertyDetail() {
   useEffect(() => {
     if (!isAgent) void tidyMedia().catch(() => undefined);
   }, [isAgent]);
+
+  const canUpload = isAgent && agentUploads && !!property && can(property.owner_id, property.id, "media");
 
   async function saveProperty(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -179,7 +185,7 @@ export function PropertyDetail() {
       )}
 
       <MediaSection title="Photos and videos of the building" place={property.name} propertyId={property.id} unitId={null}
-        rows={media} canManage={!isAgent} ownerBytes={ownerBytes} ownerLimit={ownerLimit} onChanged={loadPictures} />
+        rows={media} canManage={!isAgent || canUpload} agentId={isAgent ? profile?.user_id : undefined} ownerBytes={ownerBytes} ownerLimit={ownerLimit} onChanged={loadPictures} />
 
       <h2>Units</h2>
       {units?.length === 0 && <div className="card empty"><p className="muted">No units yet. Add the first flat or room below.</p></div>}
@@ -207,7 +213,7 @@ export function PropertyDetail() {
                   </div>
                 )}
                 <MediaSection collapsible title="Photos and videos" place={`${property.name}, ${u.label}`} propertyId={property.id} unitId={u.id}
-                  rows={media} canManage={!isAgent} ownerBytes={ownerBytes} ownerLimit={ownerLimit} onChanged={loadPictures} />
+                  rows={media} canManage={!isAgent || canUpload} agentId={isAgent ? profile?.user_id : undefined} ownerBytes={ownerBytes} ownerLimit={ownerLimit} onChanged={loadPictures} />
               </>
             )}
           </li>

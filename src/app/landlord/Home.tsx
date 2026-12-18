@@ -4,6 +4,7 @@ import { Icon } from "../../components/Icons";
 import { useAccess } from "../Access";
 import { useAuth } from "../AuthProvider";
 import { billingNotice, type SubRow } from "../lib/billing";
+import { usePublicSettings } from "../lib/settings";
 import { friendlyError } from "../lib/errors";
 import { fetchAll } from "../lib/fetchAll";
 import { formatDate, formatNaira } from "../lib/format";
@@ -62,6 +63,7 @@ async function load(today: string): Promise<Data> {
 export function Home() {
   const { profile } = useAuth();
   const { isAgent, canAny } = useAccess();
+  const settings = usePublicSettings();
   const today = useMemo(() => todayIso(), []);
   const [d, setD] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -112,10 +114,10 @@ export function Home() {
       </div>
       {error && <p className="msg" role="alert">{error}</p>}
 
-      {!isAgent && billingNotice(sub, today) && (
+      {!isAgent && billingNotice(sub, today, settings.beta_mode) && (
         <Link className="card rowcard reqalert" to="/app/billing">
           <span className="sic gold"><Icon name="alert" size={18} /></span>
-          <span className="who2"><strong>{billingNotice(sub, today)!.title}</strong><span>{billingNotice(sub, today)!.detail}</span></span>
+          <span className="who2"><strong>{billingNotice(sub, today, settings.beta_mode)!.title}</strong><span>{billingNotice(sub, today, settings.beta_mode)!.detail}</span></span>
           <Icon name="arrow" size={18} />
         </Link>
       )}

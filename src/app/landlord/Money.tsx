@@ -5,9 +5,13 @@ import { fetchAll } from "../lib/fetchAll";
 import { formatDate, formatNaira } from "../lib/format";
 import { METHOD_LABEL, chargeLabel, chargeStatus, receiptNo, startOfMonthIso, statusText, summarise, todayIso, type PayMethod } from "../lib/money";
 import { addDaysIso } from "../lib/schedule";
+import { loadClaimsToConfirm } from "../lib/claimsApi";
+import type { ClaimRow } from "../lib/claims";
 import { supabase } from "../supabase";
 import { Avatar, StatCard } from "../ui";
 import { useAccess } from "../Access";
+import { ClaimsToConfirm } from "./ClaimsToConfirm";
+import { OtherPaymentForm } from "./OtherPaymentForm";
 import { PaymentForm } from "./PaymentForm";
 import { ReminderPanel } from "./ReminderPanel";
 
@@ -15,10 +19,10 @@ interface BalanceRow {
   charge_id: string; owner_id: string; property_id: string; lease_id: string; kind: string; description: string | null;
   due_date: string; amount_kobo: number; paid_kobo: number; remaining_kobo: number;
 }
-interface LeaseRow { id: string; tenant_id: string; unit_id: string }
+interface LeaseRow { id: string; tenant_id: string; unit_id: string; owner_id: string; property_id: string; status: string }
 interface TenantInfo { name: string; phone: string | null; email: string | null }
 interface PaymentRow { id: string; lease_id: string; amount_kobo: number; paid_on: string; method: PayMethod; receipt_no: number; voided_at: string | null }
-type Tab = "overdue" | "soon" | "payments";
+type Tab = "overdue" | "soon" | "payments" | "confirm";
 
 const BALANCE_COLS = "charge_id, owner_id, property_id, lease_id, kind, description, due_date, amount_kobo, paid_kobo, remaining_kobo";
 
@@ -36,12 +40,15 @@ export function Money() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab | null>(null);
   const [open, setOpen] = useState<{ id: string; mode: "pay" | "remind" } | null>(null);
+  const [other, setOther] = useState(false);
+  const [claims, setClaims] = useState<ClaimRow[]>([]);
+  const [chargeNames, setChargeNames] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const limit = addDaysIso(today, 30) ?? today;
     const [c, l, t, u, p, rec, month] = await Promise.all([
       fetchAll<BalanceRow>((a, b) => supabase.from("charge_balances").select(BALANCE_COLS).gt("remaining_kobo", 0).lte("due_date", limit).order("due_date").order("charge_id").range(a, b)),
-      fetchAll<LeaseRow>((a, b) => supabase.from("leases").select("id, tenant_id, unit_id").order("id").range(a, b)),
+      fetchAll<LeaseRow>((a, b) => supabase.from("leases").select("id, tenant_id, unit_id, owner_id, property_id, status").order("id").range(a, b)),
       fetchAll<{ id: string; full_name: string; phone: string | null; email: string | null }>((a, b) => supabase.from("tenants").select("id, full_name, phone, email").order("id").range(a, b)),
       fetchAll<{ id: string; label: string }>((a, b) => supabase.from("units").select("id, label").order("id").range(a, b)),
       fetchAll<{ id: string; name: string }>((a, b) => supabase.from("properties").select("id, name").order("id").range(a, b)),
@@ -57,6 +64,15 @@ export function Money() {
     setRecent((rec.data ?? []) as PaymentRow[]);
     setCollected(month.rows.reduce((sum, x) => sum + x.amount_kobo, 0));
     setRows(c.rows);
+    // Transfers tenants say they made. A failure here must not hide the rest of the page.
+    try {
+      const pending = await loadClaimsToConfirm();
+      setClaims(pending);
+      if (pending.length > 0) {
+        const ch = await supabase.from("charges").select("id, kind, description").in("id", pending.map((x) => x.charge_id));
+        setChargeNames(Object.fromEntries(((ch.data ?? []) as { id: string; kind: string; description: string | null }[]).map((x) => [x.id, chargeLabel(x.kind, x.description)])));
+      }
+    } catch { setClaims([]); }
   }, [today]);
 
   useEffect(() => {
@@ -66,13 +82,19 @@ export function Money() {
   const summary = useMemo(() => summarise((rows ?? []).map((r) => ({ dueDate: r.due_date, remainingKobo: r.remaining_kobo })), today), [rows, today]);
   const overdue = (rows ?? []).filter((r) => r.due_date < today);
   const soon = (rows ?? []).filter((r) => r.due_date >= today);
-  const shown: Tab = tab ?? (overdue.length > 0 ? "overdue" : "soon");
+  const shown: Tab = tab ?? (claims.length > 0 ? "confirm" : overdue.length > 0 ? "overdue" : "soon");
 
   const who = (r: { lease_id: string }) => {
     const lease = leases[r.lease_id];
     const info = lease ? tenants[lease.tenant_id] : undefined;
     return { tenantId: lease?.tenant_id ?? "", tenant: info?.name ?? "Tenant", phone: info?.phone ?? null, email: info?.email ?? null, unit: lease ? units[lease.unit_id] ?? "" : "" };
   };
+
+  // Who a payment with no charge can be recorded for: tenants with a running lease, on properties this person may record payments for
+  const otherChoices = Object.values(leases)
+    .filter((l) => l.status === "active" && can(l.owner_id, l.property_id, "payments"))
+    .map((l) => ({ leaseId: l.id, propertyId: l.property_id, ownerId: l.owner_id, label: `${tenants[l.tenant_id]?.name ?? "Tenant"} (${[units[l.unit_id], properties[l.property_id]].filter(Boolean).join(", ")})` }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 
   function list(items: BalanceRow[], emptyText: string) {
     if (items.length === 0) return <div className="card empty"><p className="muted">{emptyText}</p></div>;
@@ -135,12 +157,22 @@ export function Money() {
             <StatCard icon="trend" tint="green" label="Collected this month" value={formatNaira(collected)} sub="Money received, not yet voided" />
           </div>
           <div className="seg" role="tablist" aria-label="Money views">
+            {claims.length > 0 && <button type="button" role="tab" aria-selected={shown === "confirm"} className={shown === "confirm" ? "on" : ""} onClick={() => setTab("confirm")}>To confirm ({claims.length})</button>}
             <button type="button" role="tab" aria-selected={shown === "overdue"} className={shown === "overdue" ? "on" : ""} onClick={() => setTab("overdue")}>Overdue ({overdue.length})</button>
             <button type="button" role="tab" aria-selected={shown === "soon"} className={shown === "soon" ? "on" : ""} onClick={() => setTab("soon")}>Coming up ({soon.length})</button>
             <button type="button" role="tab" aria-selected={shown === "payments"} className={shown === "payments" ? "on" : ""} onClick={() => setTab("payments")}>Payments</button>
           </div>
+          {shown === "confirm" && (
+            <ClaimsToConfirm claims={claims} who={(c) => { const l = leases[c.lease_id]; return `${tenants[l?.tenant_id ?? ""]?.name ?? "Tenant"} (${[units[l?.unit_id ?? ""], properties[c.property_id]].filter(Boolean).join(", ")})`; }}
+              charge={(c) => chargeNames[c.charge_id] ?? "a charge"} onDone={(id) => { if (id) navigate(`/app/receipts/${id}`); else void load(); }} />
+          )}
           {shown === "overdue" && list(overdue, "Nothing is overdue. Well done.")}
           {shown === "soon" && list(soon, "No rent is due in the next 30 days.")}
+          {shown === "payments" && otherChoices.length > 0 && (
+            other
+              ? <OtherPaymentForm choices={otherChoices} onSaved={(id) => navigate(`/app/receipts/${id}`)} onCancel={() => setOther(false)} />
+              : <div className="row"><button className="bt mini" type="button" onClick={() => setOther(true)}>Record a payment that is not a charge</button></div>
+          )}
           {shown === "payments" && (
             recent.length === 0 ? <div className="card empty"><p className="muted">No payments recorded yet. When a tenant pays, open Overdue or Coming up and choose Record payment.</p></div> : (
               <div className="tbl-wrap">

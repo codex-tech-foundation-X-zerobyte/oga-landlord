@@ -11,7 +11,7 @@ React + TypeScript + Vite front end, Supabase database and auth.
 
 ## Set up Supabase
 1. `supabase link --project-ref YOUR-PROJECT-REF`
-2. `supabase db push` (applies every migration, 0001 to 0018 (plus `supabase/seed/agreement_draft.sql`, run by hand))
+2. `supabase db push` (applies every migration, 0001 to 0030 (plus `supabase/seed/agreement_draft.sql`, run by hand))
 3. **Authentication > URL Configuration:** set the Site URL to your live address and add `https://your-domain.com/login`, `https://your-domain.com/reset` and the `http://localhost:5173` versions of both as redirect URLs.
 4. **Authentication > Providers > Email:** keep "Confirm email" on.
 5. **Authentication > Emails > SMTP Settings: set up your own email service** (Resend, Brevo, Mailgun, Zoho and similar). Supabase's built-in sender is for testing only. It is limited to a few emails an hour and, on many projects, only delivers to your own team's addresses, which is the usual reason a new user "never gets the confirmation email". Verify your sending domain (SPF and DKIM) so messages do not land in spam.
@@ -157,7 +157,7 @@ Each file ends with a line saying that all of its tests passed.
 
 ## Photos and videos
 
-A landlord adds photos and short videos to a property and to each unit (property page, "Photos and videos"). Agents connected to the property can view them; a tenant sees their own home and the shared parts of the building, and loses access when the lease ends. Photos are shrunk on the phone before upload (so they are quick on mobile data); videos can be up to 90 seconds and 40 MB. Limits are 60 files and 6 videos per property and 250 MB per landlord. Everything is stored privately in Supabase Storage (bucket `property-media`, created by migration 0015) and shown through short-lived links. On the first live run, check the bucket exists and is private and that one photo uploads.
+A landlord adds photos and short videos to a property and to each unit (property page, "Photos and videos"). Agents connected to the property can view them; a tenant sees their own home and the shared parts of the building, and loses access when the lease ends. Photos are shrunk on the phone before upload (so they are quick on mobile data); videos can be up to 90 seconds and 40 MB. Limits are 60 files and 6 videos per property and 250 MB per landlord. Everything is stored privately in Supabase Storage (bucket `property-media`, created by migration 0015) and shown through short-lived links. On the first live run, check the bucket exists and is private and that one photo uploads. Property cards and the Available units list show a small cover picture (the first photo of the building, or of the unit). A landlord can tick "Can add photos and videos" for an agent on the Agents screen: that agent then adds photos and videos to the properties they work on (counted against the landlord's space) and can remove only what they added; they cannot caption or reorder (migration 0023).
 
 ## Agreement templates: the lawyer step
 
@@ -203,3 +203,11 @@ b = io.BytesIO(); im.save(b, "JPEG", quality=82, optimize=True, progressive=Fals
 print(base64.b64encode(b.getvalue()).decode())   # paste into LOGO_JPEG_BASE64; keep LOGO_PX = 176
 ```
 It must stay a baseline (not progressive) 3-channel JPEG: `scripts/check-pdf.mjs` verifies this.
+
+Plan changes: on Plan and billing, a landlord who has days left can add another month of the same plan (the month is added after the days left), upgrade to a dearer plan for its price minus a credit for the unused days, and sees that a cheaper plan opens when the current plan ends. An admin can clear leftover photo and video files from the Health center.
+
+Tenants who pay by bank transfer can upload their receipt in the portal; the landlord checks it and confirms, which records the payment and its receipt. A landlord can also record a payment that is not a charge (with a reason shown on the receipt), and an admin sees landlord emails.
+
+Tenants can pay rent online with Paystack when the landlord has added a payout account and switched it on: the money goes straight to the landlord's bank account through a Paystack subaccount (Oga Landlord takes no share and pays no fee), and the payment is recorded with a receipt when Paystack confirms it.
+
+Plans are Basic, Pro and Business; Business is for landlords who contact the admin. The admin can switch the free beta on and off (when off, landlords still on it can see everything but must subscribe to add or change anything).

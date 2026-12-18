@@ -74,4 +74,11 @@ ok("greeting name: titles keep the surname, plain names use the first name", () 
   const msg = m.receiptMessage({ landlordName: "L", tenantName: "Mr. Emeka Eze", receiptNumber: 1, amountKobo: 100, paidOn: "2027-01-05", forLabel: "Rent", unitLabel: "", propertyName: "", remainingKobo: null });
   assert.ok(msg.startsWith("Hello Mr. Eze, "));
 });
+ok("a receipt says what a payment is for, even when it has no charge", () => {
+  assert.equal(m.paymentForLabel({ kind: "rent", description: null }, "ignored"), m.chargeLabel("rent", null));
+  assert.equal(m.paymentForLabel(null, "  caution   fee top-up "), "a payment: caution fee top-up");
+  assert.equal(m.paymentForLabel(null, null), "a payment");
+  assert.equal(m.paymentForLabel(undefined, "   "), "a payment");
+  assert.ok(m.paymentForLabel(null, "x".repeat(200)).length <= 75);
+});
 console.log(`\nALL ${n} MONEY CHECKS PASSED`);

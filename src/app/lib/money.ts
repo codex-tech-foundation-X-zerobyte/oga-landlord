@@ -2,14 +2,23 @@
 import { formatDate, formatNaira } from "./format";
 import { addDaysIso, addMonthsIso, parseIso } from "./schedule";
 
-export type PayMethod = "cash" | "transfer" | "pos" | "other";
-export const METHOD_LABEL: Record<PayMethod, string> = { cash: "Cash", transfer: "Bank transfer", pos: "POS", other: "Other" };
+export type PayMethod = "cash" | "transfer" | "pos" | "other" | "online";
+export const METHOD_LABEL: Record<PayMethod, string> = { cash: "Cash", transfer: "Bank transfer", pos: "POS", other: "Other", online: "Paid online" };
+/** What a person can pick when recording a payment by hand. "Paid online" is only ever set by the Paystack payment itself. */
+export const MANUAL_METHODS: PayMethod[] = ["cash", "transfer", "pos", "other"];
 
 const KIND_LABEL: Record<string, string> = { rent: "Rent", caution: "Caution fee", agency: "Agency fee", legal: "Legal fee", other: "Other charge" };
 
 export function chargeLabel(kind: string, description?: string | null): string {
   if (kind === "other" && description) return description;
   return KIND_LABEL[kind] ?? description ?? kind;
+}
+
+/** What a receipt says it is for. A payment tied to a charge says the charge; one with no charge says what the person who recorded it wrote ("a payment: caution top-up"). */
+export function paymentForLabel(charge: { kind: string; description: string | null } | null | undefined, note: string | null | undefined): string {
+  if (charge) return chargeLabel(charge.kind, charge.description);
+  const why = (note ?? "").trim().replace(/\s+/g, " ");
+  return why ? `a payment: ${why.length > 60 ? `${why.slice(0, 57)}...` : why}` : "a payment";
 }
 
 /** Today's date as YYYY-MM-DD in the device's own time zone. */

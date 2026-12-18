@@ -738,3 +738,32 @@ html.theming .adm-shell *, html.theming .adm-shell { transition: background-colo
 :root[data-theme="dark"] .adm .card2 { background: linear-gradient(180deg, #27235a, #1e1b3f); border-color: rgba(255, 255, 255, .12); color: #eeebff; }
 :root[data-theme="dark"] .adm .card2 .muted { color: #b4b0d8; }
 @media (prefers-reduced-motion: reduce) { .adm .card2 { animation: none; } }
+
+/* Contrast fixes found by the automatic scan */
+.adm-shell .ol-top-title { color: var(--ol-ink); }
+.adm-shell.ol-dark .ol-badge { background: #ff8fab; color: #3a0a1a; }
+.adm-shell.ol-dark .ol-item.active .ol-badge { background: rgba(255, 255, 255, .3); color: #fff; }
+.adm-shell.ol-dark .tag.no { color: #c9b7fd; }
+.adm-shell.ol-dark .ol-tab-icon b { color: #3a0a1a; }
+.adm-shell.ol-dark .bt.dark, .adm-shell.ol-dark button.bt.dark { background: linear-gradient(180deg, #5846d6, #3b2fa8); border-color: #3b2fa8; color: #fff; }
+
+/* ---------- Receipts: clickable rows and the receipt dialog ---------- */
+.adm-shell .ol-clickrow { cursor: pointer; transition: background-color .2s ease; } .adm-shell .ol-clickrow:hover { background: color-mix(in srgb, var(--ol-ac) 8%, transparent); }
+.adm-shell .ol-btn.small { padding: 5px 12px; font-size: 12.5px; min-height: 0; }
+.adm-shell .ol-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.adm-shell .ol-subhead { margin: 22px 0 10px; font-size: 15px; letter-spacing: -.01em; }
+.adm-shell .ol-alert-card { border-color: color-mix(in srgb, var(--ol-gold) 55%, var(--ol-line)); }
+.ol-modal-back { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(20, 12, 60, .5); backdrop-filter: blur(3px); animation: ol-fade .25s ease both; }
+.ol-modal { width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow: auto; display: grid; gap: 14px; align-content: start; padding: 24px; border-radius: 24px; color: var(--ol-ink, #1e1a3c);
+  background: linear-gradient(180deg, var(--ol-surface, #fff), color-mix(in srgb, var(--ol-surface, #fff) 94%, var(--ol-ac, #5b45e0))); box-shadow: 0 40px 80px -30px rgba(20, 12, 80, .6); animation: ol-pop .35s cubic-bezier(.22, .9, .28, 1) both; }
+.ol-modal h2 { margin: 2px 0 0; font-size: 30px; letter-spacing: -.02em; } .ol-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ol-modal .ol-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ol-muted, #5a5778); }
+.ol-receipt { margin: 0; display: grid; } .ol-receipt > div { display: grid; grid-template-columns: 11rem 1fr; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--ol-line, rgba(70, 55, 140, .14)); }
+.ol-receipt dt { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ol-muted, #5a5778); } .ol-receipt dd { margin: 0; word-break: break-word; } .ol-receipt .ol-faint { color: var(--ol-muted, #5a5778); font-style: italic; }
+.ol-modal-note { margin: 0; font-size: 13px; color: var(--ol-muted, #5a5778); } .ol-modal-foot { display: flex; flex-wrap: wrap; gap: 10px; } .ol-modal-wait { margin: 0; color: var(--ol-muted, #5a5778); }
+@keyframes ol-fade { from { opacity: 0; } } @keyframes ol-pop { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+@media (max-width: 520px) { .ol-receipt > div { grid-template-columns: 1fr; gap: 2px; } }
+@media (prefers-reduced-motion: reduce) { .ol-modal-back, .ol-modal { animation: none; } }
+
+.adm-shell .ol-tablewrap { position: relative; }   /* so the hidden "Receipt" column label is clipped with the table instead of widening the page */
+.ol-modal .ol-pill { justify-self: start; }

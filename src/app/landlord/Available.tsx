@@ -4,6 +4,7 @@ import { friendlyError } from "../lib/errors";
 import { fetchAll } from "../lib/fetchAll";
 import { CYCLE_LABEL, formatDate, formatNaira, koboToInput, nairaToKobo, type RentCycle } from "../lib/format";
 import { parseIso } from "../lib/schedule";
+import { CoverImage, useCovers } from "../media/Covers";
 import { useAccess } from "../Access";
 import { supabase } from "../supabase";
 
@@ -12,7 +13,7 @@ interface UnitRow {
   is_available: boolean; asking_rent_kobo: number | null; available_from: string | null; listing_note: string | null;
 }
 
-function ListingForm({ unit, propertyName, onSaved, onError }: { unit: UnitRow; propertyName: string; onSaved: (msg: string) => void; onError: (msg: string) => void }) {
+function ListingForm({ unit, propertyName, cover, onSaved, onError }: { unit: UnitRow; propertyName: string; cover: string | undefined; onSaved: (msg: string) => void; onError: (msg: string) => void }) {
   const [busy, setBusy] = useState(false);
 
   async function save(form: HTMLFormElement, list: boolean) {
@@ -38,6 +39,7 @@ function ListingForm({ unit, propertyName, onSaved, onError }: { unit: UnitRow; 
 
   return (
     <form className="card" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void save(e.currentTarget, true); }}>
+      {cover && <CoverImage url={cover} label={`${unit.label} at ${propertyName}`} big />}
       <div className="head">
         <div>
           <strong>{unit.label}</strong>
@@ -59,9 +61,10 @@ function ListingForm({ unit, propertyName, onSaved, onError }: { unit: UnitRow; 
   );
 }
 
-function ListedCard({ unit, propertyName }: { unit: UnitRow; propertyName: string }) {
+function ListedCard({ unit, propertyName, cover }: { unit: UnitRow; propertyName: string; cover: string | undefined }) {
   return (
     <div className="card">
+      {cover && <CoverImage url={cover} label={`${unit.label} at ${propertyName}`} big />}
       <div className="head">
         <div>
           <strong>{unit.label}</strong>
@@ -83,6 +86,7 @@ export function Available() {
   const [properties, setProperties] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const covers = useCovers("available");
 
   const load = useCallback(async () => {
     const [u, p, l] = await Promise.all([
@@ -107,7 +111,7 @@ export function Available() {
   const taken = (units ?? []).length - vacant.length;
   const done = (msg: string) => { setError(""); setNote(msg); void load(); };
   const fail = (msg: string) => { setNote(""); setError(msg); };
-  const render = (list: UnitRow[]) => isAgent ? list.map((u) => <ListedCard key={u.id} unit={u} propertyName={properties[u.property_id] ?? ""} />) :  list.map((u) => <ListingForm key={`${u.id}-${u.is_available}-${u.asking_rent_kobo}`} unit={u} propertyName={properties[u.property_id] ?? ""} onSaved={done} onError={fail} />);
+  const render = (list: UnitRow[]) => isAgent ? list.map((u) => <ListedCard key={u.id} unit={u} propertyName={properties[u.property_id] ?? ""} cover={covers.forUnit(u.property_id, u.id)} />) :  list.map((u) => <ListingForm key={`${u.id}-${u.is_available}-${u.asking_rent_kobo}`} cover={covers.forUnit(u.property_id, u.id)} unit={u} propertyName={properties[u.property_id] ?? ""} onSaved={done} onError={fail} />);
 
   return (
     <section className="page narrow">

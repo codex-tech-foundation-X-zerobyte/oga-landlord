@@ -1,3 +1,4 @@
+import { CoverImage, useCovers } from "../media/Covers";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/Icons";
@@ -16,6 +17,7 @@ export function Properties() {
   const [rows, setRows] = useState<PropertyRow[] | null>(null);
   const [unitCounts, setUnitCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState("");
+  const covers = useCovers("properties");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -94,7 +96,7 @@ export function Properties() {
           <li key={r.id}>
             <Link className="card pcard" to={`/app/properties/${r.id}`}>
               <span className="top2">
-                <span className="sic gold"><Icon name="building" size={22} /></span>
+                <CoverImage url={covers.forProperty(r.id)} label={r.name} />
                 <span className="grow"><strong>{r.name}</strong><span>{r.address}, {r.state}</span></span>
               </span>
               <span className="row"><span className="pill">{unitCounts[r.id] ?? 0} {(unitCounts[r.id] ?? 0) === 1 ? "unit" : "units"}</span></span>

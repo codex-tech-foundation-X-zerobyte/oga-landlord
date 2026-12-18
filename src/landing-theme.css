@@ -232,3 +232,7 @@ html.theme-vt::view-transition-old(root) { z-index: 1; } html.theme-vt::view-tra
 .faqitem { padding: 0; border-bottom: 1px solid var(--ln); } .faqitem summary { min-height: 0; justify-content: flex-start; font-family: var(--sans); }
 .faqitem summary::after, .faqitem[open] summary::after { content: none; display: none; }
 .faqitem .faqa p { margin: 0; max-width: 62ch; }
+
+/* Status tags keep their dark ink only on light surfaces */
+:root[data-theme="dark"] .tag.no { color: #c9b7fd; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tag.no { color: #c9b7fd; } }

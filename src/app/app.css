@@ -502,3 +502,12 @@ details.msec[open] > summary { margin-bottom: 8px; }
 .ap .list > li.card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 @media (max-width: 520px) { .mgrid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } .mrow { flex-direction: column; } .mini-tile { width: 100%; max-width: 220px; } }
 .ap .side .logo { font-size: 20px; white-space: nowrap; }
+
+/* Cover pictures on cards (property list, available units) */
+.cover { display: block; flex: none; width: 56px; height: 56px; border-radius: 12px; object-fit: cover; background: var(--bg); }
+.cover.none { display: grid; place-items: center; color: var(--mut); background: var(--sf); border: 1px solid var(--bd, rgba(0,0,0,.08)); box-sizing: border-box; }
+.cover.none.big { display: none; }
+.cover.big { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; }
+
+/* A plan card says what changing to it would cost (upgrade credit, renewal, a cheaper plan later) */
+.planchange { margin: 0 0 10px; font-size: .9rem; }

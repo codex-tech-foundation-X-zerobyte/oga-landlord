@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { friendlyError } from "../lib/errors";
 import { formatNaira, koboToInput, nairaToKobo } from "../lib/format";
-import { METHOD_LABEL, todayIso, type PayMethod } from "../lib/money";
+import { MANUAL_METHODS, METHOD_LABEL, todayIso, type PayMethod } from "../lib/money";
 import { parseIso } from "../lib/schedule";
 import { supabase } from "../supabase";
 
@@ -26,7 +26,7 @@ export function PaymentForm({ target, onSaved, onCancel }: { target: PayTarget; 
     if (!parseIso(paidOn)) return setError("Please choose the date the money was received.");
     if (paidOn > today) return setError("The payment date can’t be in the future.");
     const method = String(f.get("method")) as PayMethod;
-    if (!(method in METHOD_LABEL)) return setError("Please choose how it was paid.");
+    if (!MANUAL_METHODS.includes(method)) return setError("Please choose how it was paid.");
     const reference = String(f.get("reference") ?? "").trim();
     const note = String(f.get("note") ?? "").trim();
     if (reference.length > 100) return setError("The reference is too long (100 characters at most).");
@@ -54,7 +54,7 @@ export function PaymentForm({ target, onSaved, onCancel }: { target: PayTarget; 
       </div>
       <label>How was it paid?
         <select name="method" defaultValue="transfer">
-          {(Object.keys(METHOD_LABEL) as PayMethod[]).map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
+          {MANUAL_METHODS.map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
         </select>
       </label>
       <label>Reference (optional)<input name="reference" maxLength={100} placeholder="Transfer reference or teller number" /></label>

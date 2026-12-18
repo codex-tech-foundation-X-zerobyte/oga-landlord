@@ -64,7 +64,7 @@ begin
   perform test.is(test.try(AD, $f$select * from public.admin_update_plan('starter', 'Starter', 12, 2, true, true)$f$, 'aal2'), 'OK', 'an admin sets limits');
   perform test.is((select max_units from public.plans where code = 'starter'), 12, 'the new unit limit is saved');
   perform test.is((select tenant_portal from public.plans where code = 'starter'), true, 'the portal setting is saved');
-  perform test.is((select price_kobo from public.plans where code = 'starter'), 750000::bigint, 'the price is untouched');
+  perform test.is((select price_kobo from public.plans where code = 'starter'), 1000000::bigint, 'the price is untouched');
   perform test.is(test.try(AD, $f$select * from public.admin_update_plan('portfolio', 'Portfolio', null, null, true, true)$f$, 'aal2'), 'OK', 'null means unlimited');
   perform test.is((select max_units is null and max_agents is null from public.plans where code = 'portfolio'), true, 'unlimited is stored as null');
   perform test.is(test.try(AD, $f$select * from public.admin_update_plan('portfolio', '  Portfolio  ', 100, 20, true, true)$f$, 'aal2'), 'OK', 'spaces around values are trimmed');
@@ -73,8 +73,8 @@ begin
   -- ===== the price is set from the admin page, and the backend reads it =====
   perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', 800000)$f$, 'aal2'), 'OK', 'an admin sets the price');
   perform test.is((select price_kobo from public.plans where code = 'starter'), 800000::bigint, 'the new price is saved');
-  perform test.is((select count(*) from public.admin_actions where action = 'plan_price_set' and target = 'starter' and detail ->> 'before_kobo' = '750000' and detail ->> 'after_kobo' = '800000'), 1::bigint, 'a price change is logged with what it was and what it became');
-  perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', 750000)$f$, 'aal2'), 'OK', 'the price is restored');
+  perform test.is((select count(*) from public.admin_actions where action = 'plan_price_set' and target = 'starter' and detail ->> 'before_kobo' = '1000000' and detail ->> 'after_kobo' = '800000'), 1::bigint, 'a price change is logged with what it was and what it became');
+  perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', 1000000)$f$, 'aal2'), 'OK', 'the price is restored');
 
   -- refused changes
   perform test.is(test.try(AD, $f$select * from public.admin_update_plan('nope', 'X', 1, 1, true, true)$f$, 'aal2') like '%plan_unknown%', true, 'an unknown plan is refused');
@@ -91,7 +91,7 @@ begin
   perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', 5000)$f$, 'aal2') like '%plan_price_invalid%', true, 'a price below Paystack''s minimum is refused');
   perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', null)$f$, 'aal2') like '%plan_price_invalid%', true, 'a missing price is refused');
   perform test.is(test.try(AD, $f$select public.admin_update_plan_price('starter', 1000000001)$f$, 'aal2') like '%plan_price_invalid%', true, 'an absurd price is refused');
-  perform test.is((select price_kobo from public.plans where code = 'starter'), 750000::bigint, 'refused changes leave the price alone');
+  perform test.is((select price_kobo from public.plans where code = 'starter'), 1000000::bigint, 'refused changes leave the price alone');
   perform test.is((select price_kobo from public.plans where code = 'growth'), 1500000::bigint, 'and the other plans too');
 
   -- lowering a limit reports who is over it and changes nobody's access
@@ -105,6 +105,8 @@ begin
   perform test.is(test.q(AD, $f$select 1 from public.admin_summary() where out_landlords >= 3 and out_agents >= 1 and out_past_due >= 1$f$, 'aal2'), 1::bigint, 'the summary counts people and subscriptions');
   perform test.is(test.q(AD, $f$select 1 from public.admin_list_subscribers('Superadmin Test')$f$, 'aal2'), 2::bigint, 'search by name finds both landlords');
   perform test.is(test.q(AD, $f$select 1 from public.admin_list_subscribers('ADAEZE')$f$, 'aal2'), 1::bigint, 'search ignores capital letters');
+  perform test.is(test.q(AD, format($f$select 1 from public.admin_list_subscribers('ADAEZE') where out_email = %L$f$, (select email from auth.users u join public.profiles pr on pr.user_id = u.id where pr.full_name ilike 'ADAEZE%' limit 1)), 'aal2'), 1::bigint, 'the landlord list shows the sign-up email');
+  perform test.is(test.q(AD, format($f$select 1 from public.admin_list_subscribers(%L)$f$, (select split_part(email, '@', 1) from auth.users u join public.profiles pr on pr.user_id = u.id where pr.full_name ilike 'ADAEZE%' limit 1)), 'aal2'), 1::bigint, 'and the list can be searched by email');
   perform test.is(test.q(AD, $f$select 1 from public.admin_list_subscribers('Chidi')$f$, 'aal2'), 0::bigint, 'agents are not listed');
   perform test.is(test.q(AD, $f$select 1 from public.admin_list_subscribers('%')$f$, 'aal2'), 0::bigint, 'a percent sign is just a character, not a wildcard');
   perform test.is(test.q(AD, $f$select 1 from public.admin_list_subscribers('Superadmin Test', 'past_due')$f$, 'aal2'), 1::bigint, 'filter by status');

@@ -50,4 +50,13 @@ ok("sender names", () => {
   assert.equal(a.senderName("Ifeanyi Obi", true, c, "L9"), "Ifeanyi Obi");
   assert.equal(a.senderName("Chinedu Okeke", false, [], "L1"), "Chinedu Okeke");
 });
+ok("adding photos is its own permission, off unless the landlord ticked it", () => {
+  assert.equal(a.agentCan([conn({})], "L1", "P1", "media"), false);
+  assert.equal(a.agentCan([conn({ can_upload_media: true })], "L1", "P1", "media"), true);
+  assert.equal(a.agentCan([conn({ can_upload_media: true, property_id: "P1" })], "L1", "P2", "media"), false);
+  assert.equal(a.agentCan([conn({ can_upload_media: true, status: "paused" })], "L1", "P1", "media"), false);
+  assert.equal(a.agentCan([conn({ can_upload_media: true })], "L2", "P1", "media"), false);
+  assert.equal(a.anyAgentCan([conn({ can_upload_media: true })], "media"), true);
+});
+
 console.log(`\nALL ${n} ACCESS CHECKS PASSED`);

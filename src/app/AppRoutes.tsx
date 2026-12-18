@@ -23,6 +23,7 @@ import { AccessProvider } from "./Access";
 import { TenantHome } from "./tenant/TenantHome";
 import { TenantPayments } from "./tenant/TenantPayments";
 import { TenantRequests } from "./tenant/TenantRequests";
+import { TenantAgreement } from "./tenant/TenantAgreement";
 import { TenantReceipt } from "./tenant/TenantReceipt";
 import "./app.css";
 import "./theme.css";
@@ -49,6 +50,7 @@ const TENANT_NAV: readonly NavItem[] = [
   { to: "/app", label: "Home", icon: "home", end: true },
   { to: "/app/payments", label: "Payments", icon: "receipt" },
   { to: "/app/requests", label: "Repairs", icon: "door" },
+  { to: "/app/agreement", label: "Agreement", icon: "file" },
 ];
 
 function Centered({ children }: { children: ReactNode }) {
@@ -91,6 +93,7 @@ function TenantApp() {
       <Routes>
         <Route index element={<TenantHome />} />
         <Route path="payments" element={<TenantPayments />} />
+        <Route path="agreement" element={<TenantAgreement />} />
         <Route path="requests" element={<TenantRequests />} />
         <Route path="receipts/:id" element={<TenantReceipt />} />
         <Route path="more" element={<Navigate to="/app" replace />} />

@@ -3,6 +3,8 @@ import { adminError } from "./adminApi";
 import { supabase } from "./client";
 import { Kpi } from "./AdminCharts";
 import { HeaderActions } from "./HeaderActions";
+import { AdminMediaCleanup } from "./AdminMediaCleanup";
+import { AdminPayoutAccounts } from "./AdminPayoutAccounts";
 
 // One page for everything that can quietly go wrong: subscriptions, billing,
 // data checks, capacity, customers and security. All numbers come from
@@ -280,6 +282,8 @@ export function AdminHealthCenter() {
         ) : (
           <p className="ol-field-help">Capacity counts are not available yet.</p>
         )}
+        <AdminMediaCleanup />
+        <AdminPayoutAccounts />
       </Panel>
 
       <Panel id="customers" title="Customers" hint="Who never got started, and who has gone quiet.">

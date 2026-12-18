@@ -16,6 +16,7 @@ async function load(entry, name) {
 }
 const w = await load("src/app/lib/words.ts", "words");
 const a = await load("src/app/lib/agreement.ts", "agreement");
+const sv = await load("src/app/lib/savedAgreement.ts", "saved");
 const has = (cmd) => { try { execFileSync("which", [cmd], { stdio: "ignore" }); return true; } catch { return false; } };
 
 let n = 0;
@@ -226,6 +227,29 @@ ok("once the notes are replaced, the draft becomes a real document", () => {
     const text = execFileSync("pdftotext", ["-layout", file, "-"], { encoding: "utf8" });
     assert.ok(text.includes("1. THE PARTIES") && text.includes("13. GENERAL") && text.includes("SIGNED by the parties"));
   }
+});
+
+const savedBody = "This Tenancy Agreement is made on {{agreement_date}}.\n\n# 1. PARTIES\n\n{{landlord_name}} of {{landlord_address}} and {{tenant_name}} of {{tenant_address}}.\n\n# 2. PREMISES\n\n{{property_address}}, {{unit_label}}.\n\n# 3. RENT\n\n{{annual_rent}} from {{start_date}} to {{end_date}}.";
+const savedValues = a.agreementValues({ today: "2027-01-12", landlordName: "Ada Landlord", tenantName: "Tamuno Tenant", tenantPhone: "+2348011111111", propertyName: "Delta Court",
+  propertyAddress: "5 Delta Road, Yenagoa", unitLabel: "Flat 2", state: "Bayelsa", rentKobo: 90000000, rentCycle: "annual", startDate: "2027-01-01", endDate: "2027-12-31", cautionKobo: null,
+  manual: { landlord_address: "1 Landlord Way", tenant_address: "2 Tenant Close" } });
+const savedRow = { id: "x", lease_id: "l", version: 2, template_state: "Bayelsa", template_version: 1, template_title: "Bayelsa tenancy agreement", template_body: savedBody, reviewed_on: "2027-01-05", filled_values: savedValues, created_at: "2027-01-12T10:00:00Z" };
+ok("saved agreement: the tenant's copy is word for word what the landlord downloaded", () => {
+  const original = a.fillTemplate(savedBody, savedValues).text;
+  assert.equal(sv.savedText(savedRow), original);
+  assert.ok(original.includes("Tamuno Tenant") && original.includes("Ada Landlord") && original.includes("5 Delta Road, Yenagoa"));
+  assert.ok(!/\{\{|\}\}/.test(original), "no placeholder is left in the text");
+});
+ok("saved agreement: it becomes a real PDF without the template still being published", () => {
+  const pdf = sv.savedPdf(savedRow);
+  assert.equal(Buffer.from(pdf.slice(0, 5)).toString(), "%PDF-");
+  assert.ok(pdf.length > 1500);
+  assert.ok(Buffer.from(pdf.slice(-8)).toString().includes("%%EOF"));
+});
+ok("saved agreement: a failed save is always explained in words, never silent", () => {
+  for (const m of ["plan_inactive", "no_template", "not_allowed", "something else entirely"]) assert.ok(sv.saveFailure(m).length > 20, m);
+  assert.notEqual(sv.saveFailure("plan_inactive"), sv.saveFailure("no_template"));
+  assert.ok(!sv.saveFailure("raw database text P0001").includes("P0001"));
 });
 
 console.log(`\nALL ${n} AGREEMENT CHECKS PASSED`);

@@ -32,9 +32,14 @@ Deno.serve(async (req) => {
 
   const name = (parsed as { event: string }).event;
   const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
-  const { data, error } = await supabase.rpc("billing_apply", { p_key: await eventKey(name, raw), p_kind: event.kind, p_data: event.data });
+  // A rent payment has a reference of its own kind (rt_...); everything else is about a landlord's plan.
+  const key = await eventKey(name, raw);
+  const isRent = event.kind === "charge_success" && typeof event.data.reference === "string" && event.data.reference.startsWith("rt_");
+  const { data, error } = isRent
+    ? await supabase.rpc("rent_apply", { p_key: key, p_data: event.data })
+    : await supabase.rpc("billing_apply", { p_key: key, p_kind: event.kind, p_data: event.data });
   if (error) {
-    console.error("billing_apply failed", event.kind, error.message); // never log the payload: it holds customer details
+    console.error(isRent ? "rent_apply failed" : "billing_apply failed", event.kind, error.message); // never log the payload: it holds customer details
     return json({ error: "try_again" }, 500); // not 200, so Paystack sends it again
   }
   console.log(JSON.stringify({ event: event.kind, outcome: data }));

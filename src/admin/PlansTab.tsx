@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "./client";
+import { AdminLaunchSettings } from "./AdminLaunchSettings";
 import { adminError, limitLabel, naira, parseLimit, parseMediaMb, parsePriceNaira, type PlanOverview } from "./adminApi";
 
 export default function PlansTab() {
   const [plans, setPlans] = useState<PlanOverview[] | null>(null);
   const [mediaMb, setMediaMb] = useState<Record<string, number>>({});
+  const [contactPlans, setContactPlans] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    const [o, m] = await Promise.all([supabase.rpc("admin_plan_overview"), supabase.from("plans").select("code, media_mb")]);
+    const [o, m] = await Promise.all([supabase.rpc("admin_plan_overview"), supabase.from("plans").select("code, media_mb, contact_admin")]);
     if (o.error) return setError(adminError(o.error));
     setError("");
     setPlans((o.data ?? []) as PlanOverview[]);
     setMediaMb(Object.fromEntries(((m.data ?? []) as { code: string; media_mb: number }[]).map((r) => [r.code, r.media_mb])));
+    setContactPlans(Object.fromEntries(((m.data ?? []) as { code: string; contact_admin: boolean }[]).map((r) => [r.code, r.contact_admin])));
   }, []);
 
   useEffect(() => {
@@ -26,16 +29,17 @@ export default function PlansTab() {
         backend reads it from here, so there is nothing to set up in Paystack first. A new price applies to new
         payments only: landlords who already paid keep the month they paid for.
       </p>
+      <AdminLaunchSettings />
       <p className="msg" role="alert">{error}</p>
       {plans === null && <p>Loading…</p>}
       <div className="adm-grid">
-        {(plans ?? []).map((p) => <PlanCard key={p.out_code} plan={p} mediaMb={mediaMb[p.out_code] ?? 250} onSaved={load} />)}
+        {(plans ?? []).map((p) => <PlanCard key={p.out_code} plan={p} mediaMb={mediaMb[p.out_code] ?? 250} contact={contactPlans[p.out_code] === true} onSaved={load} />)}
       </div>
     </>
   );
 }
 
-function PlanCard({ plan, mediaMb, onSaved }: { plan: PlanOverview; mediaMb: number; onSaved: () => Promise<void> }) {
+function PlanCard({ plan, mediaMb, contact, onSaved }: { plan: PlanOverview; mediaMb: number; contact: boolean; onSaved: () => Promise<void> }) {
   const free = plan.out_price_kobo === 0;
   const [name, setName] = useState(plan.out_name);
   const [units, setUnits] = useState(plan.out_max_units === null ? "" : String(plan.out_max_units));
@@ -65,6 +69,15 @@ function PlanCard({ plan, mediaMb, onSaved }: { plan: PlanOverview; mediaMb: num
     if (error) return setMsg(adminError(error));
     setPrice("");
     setMsg("Price saved.");
+    await onSaved();
+  }
+
+  async function setContact(on: boolean) {
+    setBusy(true); setBad(true); setMsg("");
+    const { error } = await supabase.rpc("admin_set_plan_contact", { p_code: plan.out_code, p_on: on });
+    setBusy(false);
+    if (error) return setMsg(adminError(error));
+    setBad(false); setMsg(on ? "Landlords now contact the admin for this plan." : "This plan can be bought online again.");
     await onSaved();
   }
 
@@ -103,7 +116,7 @@ function PlanCard({ plan, mediaMb, onSaved }: { plan: PlanOverview; mediaMb: num
     <form className="adm-card" onSubmit={save}>
       <div className="adm-head">
         <h2>{plan.out_name}</h2>
-        <span className={onSale || free ? "tag" : "tag no"}>{free ? "Free" : onSale ? "On sale" : "Not on sale yet"}</span>
+        <span className={onSale || free ? "tag" : "tag no"}>{free ? "Free" : contact ? "Contact the admin" : onSale ? "On sale" : "Not on sale yet"}</span>
       </div>
       <p className="adm-note">
         {free ? "Every new landlord starts here." : `${naira(plan.out_price_kobo)} a month.`} {plan.out_subscribers} landlord{plan.out_subscribers === 1 ? "" : "s"} on it now.
@@ -111,6 +124,9 @@ function PlanCard({ plan, mediaMb, onSaved }: { plan: PlanOverview; mediaMb: num
         {plan.out_over_agents > 0 && <> {plan.out_over_agents} above the agent limit.</>}
       </p>
       <label>Name<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} required /></label>
+      {!free && (
+        <label className="check"><input type="checkbox" checked={contact} disabled={busy} onChange={(e) => void setContact(e.target.checked)} /> Not sold online: landlords contact the admin for this plan</label>
+      )}
       {!free && (
         <>
           <label>Price a month (₦)<input inputMode="numeric" value={price} placeholder={String(plan.out_price_kobo / 100)} onChange={(e) => setPrice(e.target.value)} /></label>

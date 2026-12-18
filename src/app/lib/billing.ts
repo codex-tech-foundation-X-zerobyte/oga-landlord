@@ -1,7 +1,7 @@
 // Pure helpers for the Billing page. No network, no React.
 import { formatDate, formatNaira } from "./format";
 
-export interface PlanRow { code: string; name: string; price_kobo: number; max_units: number | null; max_agents: number | null; tenant_portal: boolean; media_mb: number; active: boolean }
+export interface PlanRow { code: string; name: string; price_kobo: number; max_units: number | null; max_agents: number | null; tenant_portal: boolean; media_mb: number; active: boolean; /** not sold online: the landlord contacts the admin */ contact_admin?: boolean }
 export interface SubRow {
   plan_code: string; status: "trialing" | "active" | "past_due" | "cancelled"; current_period_end: string | null;
   paystack_subscription_code: string | null; cancels_at_period_end: boolean;
@@ -27,9 +27,10 @@ export function plansForSale(plans: PlanRow[]): PlanRow[] {
 export interface State { headline: string; detail: string; tone: "good" | "warn" | "bad" | "neutral" }
 
 /** What the landlord is told about their subscription, in plain words. */
-export function subscriptionState(sub: SubRow | null, plan: PlanRow | null): State {
+export function subscriptionState(sub: SubRow | null, plan: PlanRow | null, betaOn = true): State {
   const name = plan?.name ?? "Your plan";
   if (!sub) return { headline: "No plan yet", detail: "Pick a plan below to get started.", tone: "neutral" };
+  if (sub.plan_code === "beta" && !betaOn && sub.status !== "cancelled") return { headline: "The free beta has ended", detail: "You can still see everything, but adding new things is paused. Choose a plan below to continue.", tone: "bad" };
   const until = sub.current_period_end ? formatDate(sub.current_period_end.slice(0, 10)) : "";
   switch (sub.status) {
     case "trialing":
@@ -53,8 +54,9 @@ const DAY = 86_400_000;
 const dayNumber = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY;
 
 /** A short note for the Home screen when the subscription needs attention, or null when everything is fine. `today` is "YYYY-MM-DD". */
-export function billingNotice(sub: SubRow | null, today: string): Notice | null {
+export function billingNotice(sub: SubRow | null, today: string, betaOn = true): Notice | null {
   if (!sub) return null;
+  if (sub.plan_code === "beta" && !betaOn && sub.status !== "cancelled") return { title: "The free beta has ended", detail: "Adding new things is paused until you choose a plan." };
   if (sub.status === "past_due") return { title: "Your payment didn’t go through", detail: "Update your card so nothing is interrupted." };
   if (sub.status === "cancelled") return { title: "Your subscription has ended", detail: "Adding new things is paused until you subscribe again." };
   if (sub.status === "active" && sub.cancels_at_period_end && sub.current_period_end) {
@@ -93,6 +95,7 @@ const CHECKOUT_MESSAGE: Record<string, string> = {
   already_subscribed: "You already paid for this period. Please wait a little before paying again.",
   plan_unavailable: "That plan isn’t available right now. Please choose another or try again later.",
   rate_limited: "Too many attempts. Please wait a little and try again.",
+  change_at_period_end: "You can switch to a cheaper plan when your current plan ends.",
   not_allowed: "Only the landlord can manage billing.",
   not_signed_in: "Please log in again to continue.",
   no_subscription: "There’s no card to manage yet.",
@@ -112,4 +115,35 @@ export function outcomeOf(checkoutStatus: string | null | undefined): Outcome {
   if (checkoutStatus === "failed") return "failed";
   if (checkoutStatus === "pending") return "waiting";
   return "unknown";
+}
+
+/** What the database says changing to a plan would cost today (billing_quote). */
+export interface Quote { out_kind: "new" | "renew" | "upgrade" | "downgrade"; out_plan_code: string; out_price_kobo: number; out_credit_kobo: number; out_amount_kobo: number; out_ends_at: string }
+
+export interface PlanChoice { button: string | null; note: string; disabled: boolean }
+
+/** The words and the button on one plan card for someone who already has a paid plan. With no quote (nothing paid yet, or it could not be fetched) it is the plain Subscribe button. */
+export function planChoice(q: Quote | null, currentName: string, currentEnd: string | null): PlanChoice {
+  const endText = currentEnd ? formatDate(currentEnd.slice(0, 10)) : "";
+  if (!q || q.out_kind === "new") return { button: "Subscribe", note: "", disabled: false };
+  switch (q.out_kind) {
+    case "renew":
+      return { button: "Add another month", note: `Adds a month after ${endText || "your current month"}. You pay ${formatNaira(q.out_amount_kobo)} and lose none of the days you have left.`, disabled: false };
+    case "upgrade":
+      return {
+        button: `Upgrade for ${formatNaira(q.out_amount_kobo)}`,
+        note: q.out_credit_kobo > 0
+          ? `${formatNaira(q.out_credit_kobo)} off for the days you have left on ${currentName}. A fresh month on this plan starts today.`
+          : "A fresh month on this plan starts today.",
+        disabled: false,
+      };
+    case "downgrade":
+      return { button: null, note: `You can switch to this plan when ${currentName} ends${endText ? ` on ${endText}` : ""}. Switching now would lose the days you have paid for.`, disabled: true };
+  }
+}
+
+/** The card of a plan that is not sold online: no button, just who to contact. */
+export function contactChoice(adminContact: string): PlanChoice {
+  const how = adminContact.trim();
+  return { button: null, note: how ? `Contact the admin to get this plan: ${how}` : "Contact the Oga Landlord admin and we will set this plan up for you.", disabled: true };
 }

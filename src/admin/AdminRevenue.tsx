@@ -3,6 +3,7 @@ import { adminError, naira } from "./adminApi";
 import { supabase } from "./client";
 import { BarChart, HBars, Kpi } from "./AdminCharts";
 import { HeaderActions, PeriodTabs } from "./HeaderActions";
+import { ReceiptDialog, type ReceiptTarget } from "./AdminReceipt";
 
 const short = (day: string) => (day ? new Date(`${day}T00:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "short" }) : "");
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
@@ -35,6 +36,10 @@ interface RevenueData {
     daily: { date: string; kobo: number }[];
   };
 }
+
+interface RentRow { id: string; receipt_no: number | null; amount_kobo: number; method: string; paid_on: string; voided: boolean; landlord_name: string }
+interface DisputeRow { dispute_id: string; reference: string | null; status: string; category: string | null; amount_kobo: number | null; due_at: string | null; landlord_name: string }
+const words = (v: string | null) => (v ? v.replace(/[_-]+/g, " ").replace(/^./, (c) => c.toUpperCase()) : "—");
 
 function normalizeRevenue(raw: unknown): RevenueData {
   const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -73,6 +78,9 @@ export function AdminRevenue() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [period, setPeriod] = useState(30);
+  const [open, setOpen] = useState<ReceiptTarget | null>(null);
+  const [rentRecent, setRentRecent] = useState<RentRow[]>([]);
+  const [disputes, setDisputes] = useState<DisputeRow[]>([]);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -89,6 +97,9 @@ export function AdminRevenue() {
       }
       setData(normalizeRevenue(result));
     });
+    // The lists below are extras: if one fails the rest of the page still works.
+    void supabase.rpc("admin_list_recent_rent_payments", { p_limit: 15 }).then(({ data: list }) => setRentRecent(rows<RentRow>(list)));
+    void supabase.rpc("admin_list_disputes", { p_open_only: true }).then(({ data: list }) => setDisputes(rows<DisputeRow>(list)));
   }, [period]);
   useEffect(() => {
     load();
@@ -196,10 +207,39 @@ export function AdminRevenue() {
         </section>
       </div>
 
+      {disputes.length > 0 && (
+        <section className="ol-card wide ol-alert-card">
+          <div className="ol-card-head">
+            <div>
+              <h2>Open payment disputes</h2>
+              <p>Paystack has told us a customer disputed one of these payments. Nothing changes on the landlord's plan automatically; reply in your Paystack dashboard before the date shown.</p>
+            </div>
+          </div>
+          <div className="ol-tablewrap">
+            <table className="ol-table">
+              <thead><tr><th>Landlord</th><th>Amount</th><th>Reason</th><th>Status</th><th>Reply by</th><th><span className="ol-sr">Receipt</span></th></tr></thead>
+              <tbody>
+                {disputes.map((d) => (
+                  <tr key={d.dispute_id} className={d.reference ? "ol-clickrow" : ""} onClick={() => d.reference && setOpen({ kind: "plan", reference: d.reference })}>
+                    <td>{d.landlord_name || "Not one of our payments"}</td>
+                    <td>{d.amount_kobo === null ? "—" : naira(d.amount_kobo)}</td>
+                    <td>{words(d.category)}</td>
+                    <td><span className="ol-pill warn">{words(d.status)}</span></td>
+                    <td>{d.due_at ? new Date(d.due_at).toLocaleDateString("en-NG", { dateStyle: "medium" }) : "—"}</td>
+                    <td>{d.reference && <button type="button" className="ol-btn secondary small" aria-label={`Open receipt ${d.reference}`}>Receipt</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <section className="ol-card wide">
         <div className="ol-card-head">
           <div>
             <h2>Recent plan payments</h2>
+            <p>Select a payment to open its receipt.</p>
           </div>
         </div>
         {!data.platform.recent.length ? (
@@ -214,16 +254,18 @@ export function AdminRevenue() {
                   <th>Amount</th>
                   <th>Reference</th>
                   <th>Date</th>
+                  <th><span className="ol-sr">Receipt</span></th>
                 </tr>
               </thead>
               <tbody>
                 {data.platform.recent.map((row) => (
-                  <tr key={row.reference}>
+                  <tr key={row.reference} className="ol-clickrow" onClick={() => setOpen({ kind: "plan", reference: row.reference })}>
                     <td>{row.email}</td>
                     <td>{row.plan}</td>
                     <td>{naira(row.kobo)}</td>
                     <td className="ol-mono">{row.reference}</td>
                     <td>{row.created_at ? new Date(row.created_at).toLocaleString("en-NG") : "—"}</td>
+                    <td><button type="button" className="ol-btn secondary small" aria-label={`Open receipt ${row.reference}`}>Receipt</button></td>
                   </tr>
                 ))}
               </tbody>
@@ -256,7 +298,31 @@ export function AdminRevenue() {
             color="var(--ol-c2)"
           />
         )}
+        <h3 className="ol-subhead">Recent rent payments</h3>
+        {!rentRecent.length ? (
+          <div className="ol-aempty">No rent payments recorded yet.</div>
+        ) : (
+          <div className="ol-tablewrap">
+            <table className="ol-table">
+              <thead><tr><th>Receipt</th><th>Landlord</th><th>Amount</th><th>Method</th><th>Date paid</th><th>Status</th><th><span className="ol-sr">Open</span></th></tr></thead>
+              <tbody>
+                {rentRecent.map((p) => (
+                  <tr key={p.id} className="ol-clickrow" onClick={() => setOpen({ kind: "rent", id: p.id })}>
+                    <td className="ol-mono">{p.receipt_no ?? "—"}</td>
+                    <td>{p.landlord_name || "—"}</td>
+                    <td>{naira(p.amount_kobo)}</td>
+                    <td>{words(p.method)}</td>
+                    <td>{p.paid_on ? new Date(`${p.paid_on}T00:00:00`).toLocaleDateString("en-NG", { dateStyle: "medium" }) : "—"}</td>
+                    <td><span className={`ol-pill ${p.voided ? "bad" : "good"}`}>{p.voided ? "Voided" : "Paid"}</span></td>
+                    <td><button type="button" className="ol-btn secondary small" aria-label={`Open rent receipt ${p.receipt_no ?? ""}`}>Receipt</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
+      {open && <ReceiptDialog target={open} onClose={() => setOpen(null)} />}
     </>
   );
 }

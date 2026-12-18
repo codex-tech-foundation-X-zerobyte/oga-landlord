@@ -94,7 +94,7 @@ export default function LandlordsTab({ onOpenRecords, onOpenSection }: Landlords
         </div>
       )}
       <form className="tools" onSubmit={submit}>
-        <input type="search" placeholder="Search name or phone" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search landlords" />
+        <input type="search" placeholder="Search name, email or phone" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search landlords" />
         <select value={status} onChange={(e) => { setPage(0); setStatus(e.target.value); }} aria-label="Filter by status">
           <option value="">Any status</option>
           <option value="trialing">Free beta</option>
@@ -122,11 +122,11 @@ export default function LandlordsTab({ onOpenRecords, onOpenSection }: Landlords
       <div className="tablewrap">
         <table>
           <thead>
-            <tr><th>Landlord</th><th>WhatsApp</th><th>Plan</th><th>Status</th><th>Period ends</th><th>Units</th><th>Agents</th><th>Joined</th><th>Contact</th><th>Plan</th><th>Records</th></tr>
+            <tr><th>Landlord</th><th>Email</th><th>WhatsApp</th><th>Plan</th><th>Status</th><th>Period ends</th><th>Units</th><th>Agents</th><th>Joined</th><th>Contact</th><th>Plan</th><th>Records</th></tr>
           </thead>
           <tbody>
-            {rows === null && <tr><td colSpan={11}>Loading…</td></tr>}
-            {rows !== null && rows.length === 0 && <tr><td colSpan={11}>No landlords found.</td></tr>}
+            {rows === null && <tr><td colSpan={12}>Loading…</td></tr>}
+            {rows !== null && rows.length === 0 && <tr><td colSpan={12}>No landlords found.</td></tr>}
             {(rows ?? []).map((r) => {
               const p = plans.find((x) => x.out_code === r.out_plan_code);
               const overUnits = p && p.out_max_units !== null && r.out_units > p.out_max_units;
@@ -134,6 +134,7 @@ export default function LandlordsTab({ onOpenRecords, onOpenSection }: Landlords
               return (
                 <tr key={r.out_owner_id}>
                   <td>{r.out_full_name || "—"}</td>
+                  <td className="adm-email">{r.out_email ? <a href={`mailto:${r.out_email}`}>{r.out_email}</a> : "—"}</td>
                   <td>{r.out_phone ?? "—"}</td>
                   <td>{planName(r.out_plan_code)}</td>
                   <td>

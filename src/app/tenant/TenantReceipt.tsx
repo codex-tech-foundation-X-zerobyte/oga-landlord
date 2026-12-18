@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { formatDate, formatNaira } from "../lib/format";
-import { METHOD_LABEL, chargeLabel, receiptNo, todayIso } from "../lib/money";
+import { METHOD_LABEL, paymentForLabel, receiptNo, todayIso } from "../lib/money";
 import { buildReceiptPdf } from "../lib/pdf";
 import { TenantNotReady } from "./TenantHome";
 import { useTenancy } from "./useTenancy";
@@ -24,7 +24,7 @@ export function TenantReceipt() {
   }
   const lease = d.leases.find((l) => l.id === p.lease_id);
   const charge = p.charge_id ? d.charges.find((c) => c.charge_id === p.charge_id) : undefined;
-  const forLabel = charge ? chargeLabel(charge.kind, charge.description) : "rent";
+  const forLabel = paymentForLabel(charge, p.note);
   const place = [lease ? d.unitLabel[lease.unit_id] : "", lease ? d.property[lease.property_id]?.name : ""].filter(Boolean).join(", ");
   const remaining = charge ? charge.remaining_kobo : null;
 

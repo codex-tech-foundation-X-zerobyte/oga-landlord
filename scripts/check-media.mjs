@@ -111,4 +111,28 @@ ok("the app checks against the landlord's own allowance", () => {
   assert.ok(!r.ok && r.reason.includes("100 MB"), "the message names the landlord's own allowance");
 });
 
+const row = (o) => ({ property_id: "P1", unit_id: null, kind: "photo", thumb_path: "t", status: "ready", sort_order: 1, created_at: "2026-12-01", ...o });
+ok("a property's cover is its first building photo, else the first unit photo, else nothing", () => {
+  assert.equal(m.propertyCoverPath([row({ unit_id: "U1", thumb_path: "u", sort_order: 1 }), row({ thumb_path: "b", sort_order: 5 })], "P1"), "b");
+  assert.equal(m.propertyCoverPath([row({ unit_id: "U1", thumb_path: "u2", sort_order: 2 }), row({ unit_id: "U2", thumb_path: "u1", sort_order: 1 })], "P1"), "u1");
+  assert.equal(m.propertyCoverPath([row({ property_id: "P2" })], "P1"), null);
+  assert.equal(m.propertyCoverPath([], "P1"), null);
+});
+ok("covers ignore videos, unfinished uploads and photos with no preview", () => {
+  assert.equal(m.propertyCoverPath([row({ kind: "video", thumb_path: null }), row({ status: "pending", thumb_path: "p" }), row({ thumb_path: null })], "P1"), null);
+});
+ok("a unit's cover is its own photo, else the building's, never another unit's", () => {
+  const rows = [row({ unit_id: "U2", thumb_path: "other" }), row({ thumb_path: "building", sort_order: 3 })];
+  assert.equal(m.unitCoverPath(rows, "P1", "U1"), "building");
+  assert.equal(m.unitCoverPath(rows, "P1", "U2"), "other");
+  assert.equal(m.unitCoverPath([row({ unit_id: "U2", thumb_path: "other" })], "P1", "U1"), null);
+  assert.equal(m.unitCoverPath([row({ unit_id: "U1", thumb_path: "mine", sort_order: 2 }), row({ unit_id: "U1", thumb_path: "first", sort_order: 1 })], "P1", "U1"), "first");
+});
+ok("the space-full message tells an agent it is the landlord's space", () => {
+  const full = { propertyFiles: 0, propertyVideos: 0, ownerBytes: 100, ownerLimit: 100, byAgent: true };
+  const r = m.roomFor(full, "photo", { files: 1, videos: 0, bytes: 10 });
+  assert.equal(r.ok, false); assert.match(r.reason, /landlord/i);
+  assert.doesNotMatch(m.roomFor({ ...full, byAgent: false }, "photo", { files: 1, videos: 0, bytes: 10 }).reason, /landlord/i);
+});
+
 console.log(`\n${n} checks passed`);

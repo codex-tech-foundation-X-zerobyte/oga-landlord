@@ -1,6 +1,7 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Icon } from "../components/Icons";
 import { LogoMark } from "../components/Logo";
+import { currentTheme, setTheme } from "../theme";
 import { AdminCommandPalette } from "./AdminCommandPalette";
 import { supabase } from "./client";
 import { ADMIN_GROUPS, ADMIN_SECTIONS, OL_ADMIN_SIDEBAR_KEY, OL_ADMIN_START_KEY, OL_ADMIN_THEME_KEY, sectionById, sectionBySlug, type AdminSectionId } from "./sections";
@@ -205,9 +206,11 @@ function Mfa({ mode, onDone, onCancel }: { mode: "enroll" | "verify"; onDone: ()
 /** The saved choice, otherwise the device setting. Oga defaults to the device, not forced dark. */
 function initialDark(): boolean {
   try {
+    const site = window.localStorage.getItem("oga-theme");
+    if (site === "dark" || site === "light") return site === "dark";
     const saved = window.localStorage.getItem(OL_ADMIN_THEME_KEY);
     if (saved) return saved === "dark";
-    return Boolean(window.matchMedia?.("(prefers-color-scheme: dark)").matches);
+    return currentTheme() === "dark";
   } catch {
     return false;
   }
@@ -241,8 +244,10 @@ function AdminShell({ onSignOut }: { onSignOut: () => void }) {
   const [pastDue, setPastDue] = useState(0);
   const [openMaintenance, setOpenMaintenance] = useState(0);
 
-  const changeTheme = () => {
+  const changeTheme = (e: MouseEvent<HTMLButtonElement>) => {
     const next = !dark;
+    const box = e.currentTarget.getBoundingClientRect();
+    setTheme(next ? "dark" : "light", { x: box.left + box.width / 2, y: box.top + box.height / 2 });
     setDark(next);
     try {
       window.localStorage.setItem(OL_ADMIN_THEME_KEY, next ? "dark" : "light");

@@ -22,13 +22,14 @@ export function expiryText(expiresAt: string, now: Date = new Date()): string {
   return `expires in ${days} days`;
 }
 
-export interface Permissions { can_record_payments: boolean; can_manage_tenants: boolean; can_edit_rent: boolean }
+export interface Permissions { can_record_payments: boolean; can_manage_tenants: boolean; can_edit_rent: boolean; /** set after approval, on the Agents screen */ can_upload_media?: boolean }
 
 export function permissionList(p: Permissions): string[] {
   const out = ["View everything in scope"];
   if (p.can_record_payments) out.push("Record payments");
   if (p.can_manage_tenants) out.push("Manage tenants");
   if (p.can_edit_rent) out.push("Change rent");
+  if (p.can_upload_media) out.push("Add photos and videos");
   return out;
 }
 

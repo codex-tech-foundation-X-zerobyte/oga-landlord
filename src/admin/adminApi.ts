@@ -12,7 +12,7 @@ export interface Summary {
 }
 
 export interface Subscriber {
-  out_owner_id: string; out_full_name: string; out_phone: string | null; out_plan_code: string; out_status: string;
+  out_owner_id: string; out_full_name: string; out_email: string | null; out_phone: string | null; out_plan_code: string; out_status: string;
   out_current_period_end: string | null; out_cancels_at_period_end: boolean; out_paystack_linked: boolean;
   out_units: number; out_agents: number; out_joined: string; out_total: number;
 }

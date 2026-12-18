@@ -43,4 +43,9 @@ ok("permission wording", () => {
   assert.deepEqual(c.permissionList({ can_record_payments: true, can_manage_tenants: false, can_edit_rent: false }), ["View everything in scope", "Record payments"]);
   assert.deepEqual(c.permissionList({ can_record_payments: true, can_manage_tenants: true, can_edit_rent: true }), ["View everything in scope", "Record payments", "Manage tenants", "Change rent"]);
 });
+ok("the permission list says when an agent may add photos and videos", () => {
+  assert.deepEqual(c.permissionList({ can_record_payments: false, can_manage_tenants: false, can_edit_rent: false, can_upload_media: true }), ["View everything in scope", "Add photos and videos"]);
+  assert.deepEqual(c.permissionList({ can_record_payments: false, can_manage_tenants: false, can_edit_rent: false }), ["View everything in scope"]);
+});
+
 console.log(`\nALL ${n} CONNECT CHECKS PASSED`);
