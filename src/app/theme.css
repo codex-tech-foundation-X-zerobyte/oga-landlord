@@ -297,3 +297,22 @@ html.theming *, html.theming *::before, html.theming *::after { transition: back
 .ap .who .av.av1, .ap .who .av.av2, .ap .who .av.av3, .ap .who .av.av4, .ap .who .av.av5, .ap .who .av.av6 { color: #1e1a3c; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ap .who .av.av1, :root:not([data-theme="light"]) .ap .who .av.av2, :root:not([data-theme="light"]) .ap .who .av.av3, :root:not([data-theme="light"]) .ap .who .av.av4, :root:not([data-theme="light"]) .ap .who .av.av5, :root:not([data-theme="light"]) .ap .who .av.av6 { color: #ffffff; } }
 :root[data-theme="dark"] .ap .who .av.av1, :root[data-theme="dark"] .ap .who .av.av2, :root[data-theme="dark"] .ap .who .av.av3, :root[data-theme="dark"] .ap .who .av.av4, :root[data-theme="dark"] .ap .who .av.av5, :root[data-theme="dark"] .ap .who .av.av6 { color: #ffffff; }
+
+/* Layout fixes, 21 December 2026 */
+.ap .authside h2 { font-size: clamp(36px, 4vw, 54px); line-height: 1.08; }
+@media (max-width: 560px) { .ap .authmain { padding-top: 72px; } }
+.ap .who div strong { white-space: normal; overflow-wrap: anywhere; }
+details.msec > summary > span:first-child { white-space: nowrap; }
+details.msec > summary .muted { flex: 1; margin-left: 10px; text-align: right; font-weight: 400; font-size: 13px; }
+@media (max-width: 560px) {
+  .ap .tbl-stack, .ap .tbl-stack tbody { display: block; }
+  .ap .tbl-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ap .tbl-stack tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 14px; border-bottom: 1px solid var(--ln); }
+  .ap .tbl-stack tr:last-child { border-bottom: 0; }
+  .ap .tbl-stack td { padding: 0; border: 0; }
+  .ap .tbl-stack td:nth-child(2) { grid-row: 2; grid-column: 1; }
+  .ap .tbl-stack td:nth-child(3) { grid-row: 1; grid-column: 2; text-align: right; }
+  .ap .tbl-stack td:nth-child(4) { grid-row: 2; grid-column: 2; text-align: right; }
+  .ap .tbl-stack td:nth-child(5) { grid-column: 1 / -1; text-align: left; display: flex; gap: 8px; flex-wrap: wrap; }
+  .ap .tbl-stack td:nth-child(5):empty { display: none; }
+}

@@ -68,13 +68,16 @@ function MiniTrend({ values, color = "var(--ol-ac)" }: { values: number[]; color
   );
 }
 
+/** Room for the longest number on the left axis, so it is not cut off. */
+const axisWidth = (labels: string[]) => Math.max(44, Math.max(0, ...labels.map((label) => label.length)) * 7 + 10);
+
 export function LineChart({ labels, series, height = 190, format = nf }: { labels: string[]; series: Series[]; height?: number; format?: (value: number) => string }) {
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width } = useWidth();
-  const pad = { top: 10, right: 10, bottom: 22, left: 44 };
   const scale = niceScale(Math.max(1, ...series.flatMap((item) => item.values)));
   const max = scale.top;
   const ticks = scale.ticks;
+  const pad = { top: 10, right: 10, bottom: 22, left: axisWidth(ticks.map(format)) };
   const x = (index: number) => pad.left + (labels.length <= 1 ? 0 : (index / (labels.length - 1)) * (width - pad.left - pad.right));
   const y = (value: number) => pad.top + (1 - value / max) * (height - pad.top - pad.bottom);
   const every = Math.max(1, Math.ceil(labels.length / 7));
@@ -157,9 +160,9 @@ export function LineChart({ labels, series, height = 190, format = nf }: { label
 export function BarChart({ labels, values, color = "var(--ol-ac)", height = 170, format = nf, name = "Value" }: { labels: string[]; values: number[]; color?: string; height?: number; format?: (value: number) => string; name?: string }) {
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width } = useWidth();
-  const pad = { top: 10, right: 8, bottom: 22, left: 44 };
   const scale = niceScale(Math.max(1, ...values));
   const max = scale.top;
+  const pad = { top: 10, right: 8, bottom: 22, left: axisWidth(scale.ticks.map(format)) };
   const slot = (width - pad.left - pad.right) / Math.max(values.length, 1);
   const bar = Math.max(2, slot * 0.62);
   const every = Math.max(1, Math.ceil(labels.length / 7));

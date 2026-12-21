@@ -173,7 +173,7 @@ export function TenantDetail() {
               <>
                 <strong>{owing > 0 ? `Still owed: ${formatNaira(owing)}` : "Everything is paid"}</strong>
                 <div className="tbl-wrap">
-                  <table className="tbl">
+                  <table className="tbl tbl-stack">
                     <thead><tr><th>Due</th><th>For</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
                     <tbody>
                       {rows.map((c) => {

@@ -120,7 +120,7 @@ export function Pricing() {
           </div>
           <Link className="bt dark" to="/signup">Start free</Link>
         </div>
-        <p className="sub plansub rv">Planned paid plans, prices still being finalised:</p>
+        <p className="sub plansub rv">Planned paid plans, prices still being finalised. A year costs 11 months:</p>
         <div className="plans rv">
           {PLANS.map((p) => (
             <div className={`plan${p.featured ? " f" : ""}`} key={p.name}>

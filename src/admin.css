@@ -767,3 +767,11 @@ html.theming .adm-shell *, html.theming .adm-shell { transition: background-colo
 
 .adm-shell .ol-tablewrap { position: relative; }   /* so the hidden "Receipt" column label is clipped with the table instead of widening the page */
 .ol-modal .ol-pill { justify-self: start; }
+
+/* Layout fixes, 21 December 2026 */
+@media (max-width: 720px) {
+  .adm-shell .ol-amini { position: static; justify-self: end; margin-top: 4px; max-width: 100%; }
+  .adm-shell .ol-akpi > strong { font-size: 21px; overflow-wrap: anywhere; }
+}
+.adm-shell .ol-hc-payouts { display: grid; gap: 8px; }
+.adm-shell .ol-hc-payout { display: grid; gap: 4px; justify-items: start; padding: 10px 0; border-top: 1px solid var(--ol-line); overflow-wrap: anywhere; }

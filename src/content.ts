@@ -21,20 +21,20 @@ export interface Plan {
   featured?: boolean;
 }
 
+// Keep in step with the plans table (Admin > Plans). Limits come from migrations 0025 and 0027.
 export const PLANS: readonly Plan[] = [
-  { name: "Starter", price: "₦7,500", period: "/month", note: "Just getting started", features: ["Properties and tenants", "Rent tracking", "Receipts and reminders"] },
-  { name: "Growth", price: "₦15,000", period: "/month", note: "A growing portfolio", features: ["Everything in Starter", "Agent access", "Tenant portal"], featured: true },
-  { name: "Portfolio", price: "₦25,000", period: "/month", note: "A serious portfolio", features: ["Everything in Growth", "More units and agents", "Priority support"] },
-  { name: "Team", price: "Let’s talk", period: "", note: "Agencies and estates", features: ["Custom setup", "Dedicated onboarding", "Multiple admins"] },
+  { name: "Basic", price: "₦10,000", period: "/month", note: "Just getting started", features: ["Up to 10 units", "1 agent", "250 MB of photos and videos"] },
+  { name: "Pro", price: "₦15,000", period: "/month", note: "A growing portfolio", features: ["Up to 30 units", "Up to 5 agents", "Tenant portal", "1 GB of photos and videos"], featured: true },
+  { name: "Business", price: "Let’s talk", period: "", note: "Contact the admin", features: ["Up to 100 units", "Up to 20 agents", "Tenant portal", "5 GB of photos and videos"] },
 ];
 
 export const FAQ = [
-  { q: "Do my tenants need to download anything?", a: "No. You send reminders and receipts from the app in one tap, by WhatsApp or email, and tenants don’t need an account. A tenant portal is coming later." },
+  { q: "Do my tenants need to download anything?", a: "No. You send reminders and receipts from the app in one tap, by WhatsApp or email, and tenants don’t need an account. Plans with the tenant portal also let you invite them to see their rent and receipts." },
   { q: "Can I bring my spreadsheet?", a: "Yes. Download the template, fill in your properties and tenants, and import up to 300 rows at a time. Rows with a problem are listed in plain words so you can fix them." },
   { q: "Does it work outside Enugu?", a: "Yes. You choose the state for each property. State-specific agreement templates are coming soon." },
   { q: "Can my agent or caretaker use it?", a: "Yes. Agents create their own free account and connect with your Connect ID. You choose which properties they see and what they can do, such as recording payments, and you can pause or remove them any time." },
   { q: "Is my data private?", a: "Each landlord only ever sees their own properties, tenants and payments. The database itself enforces this, not just the app." },
-  { q: "How much does it cost?", a: "It’s free right now: every new account starts on the Beta plan. Paid plans will be billed monthly through Paystack when they open." },
+  { q: "How much does it cost?", a: "It’s free right now: every new account starts on the Beta plan. Paid plans can be bought for a month or a year through Paystack when they open, and nothing renews by itself." },
   { q: "When does it open?", a: "It’s open. Create a free account and add your first property in a couple of minutes." },
 ] as const;
 
