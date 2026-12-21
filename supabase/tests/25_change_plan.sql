@@ -106,7 +106,7 @@ begin
   perform test.is(pg_temp.adm25(format($f$select (public.admin_get_plan_receipt(%L) ->> 'amount_kobo')$f$, (select reference from public.billing_checkouts where owner_id = O1 and change_kind = 'upgrade' limit 1))), '1750000', 'and the amount paid is the reduced one');
   perform test.is(pg_temp.adm25(format($f$select (public.admin_get_plan_receipt(%L) ->> 'change_kind')$f$, (select reference from public.billing_checkouts where owner_id = O1 and change_kind = 'renew' limit 1))), 'renew', 'a renewal says so');
   perform test.fails(test.try(O1, format($f$select public.admin_get_plan_receipt(%L)$f$, (select reference from public.billing_checkouts where owner_id = O1 limit 1))), 'a landlord reads the admin receipt');
-  perform test.is(has_function_privilege('authenticated', 'app.billing_quote(uuid, text)', 'execute'), false, 'the owner-taking quote function is not callable from outside');
+  perform test.is(has_function_privilege('authenticated', 'app.billing_quote(uuid, text, int)', 'execute'), false, 'the owner-taking quote function is not callable from outside');
 end $$;
 
 select 'change plan checks passed' as result;

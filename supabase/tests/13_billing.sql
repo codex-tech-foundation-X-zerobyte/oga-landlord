@@ -174,8 +174,8 @@ begin
   perform test.is(has_function_privilege('service_role', 'public.billing_apply(text, text, jsonb)', 'execute'), true, 'the server (service role) can apply events');
   perform test.is(has_function_privilege('authenticated', 'public.billing_apply(text, text, jsonb)', 'execute'), false, 'a signed-in user cannot');
   perform test.is(has_function_privilege('anon', 'public.billing_apply(text, text, jsonb)', 'execute'), false, 'a visitor cannot');
-  perform test.is(has_function_privilege('anon', 'public.billing_create_checkout(text)', 'execute'), false, 'a visitor cannot start a checkout');
-  perform test.is(has_function_privilege('authenticated', 'public.billing_create_checkout(text)', 'execute'), true, 'a signed-in user can');
+  perform test.is(has_function_privilege('anon', 'public.billing_create_checkout(text, int)', 'execute'), false, 'a visitor cannot start a checkout');
+  perform test.is(has_function_privilege('authenticated', 'public.billing_create_checkout(text, int)', 'execute'), true, 'a signed-in user can');
   perform test.fails(test.try(O1, $f$select public.billing_apply('user-made-key', 'charge_success', '{"reference":"x","amount_kobo":1,"currency":"NGN"}'::jsonb)$f$), 'a landlord applies a payment event to themselves');
   perform test.fails(test.try(O1, 'select * from app.billing_events'), 'a landlord reads the event log');
   perform test.is(has_table_privilege('authenticated', 'public.billing_checkouts', 'insert'), false, 'nobody inserts checkouts through the API');

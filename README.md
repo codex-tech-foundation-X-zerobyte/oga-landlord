@@ -11,7 +11,7 @@ React + TypeScript + Vite front end, Supabase database and auth.
 
 ## Set up Supabase
 1. `supabase link --project-ref YOUR-PROJECT-REF`
-2. `supabase db push` (applies every migration, 0001 to 0030 (plus `supabase/seed/agreement_draft.sql`, run by hand))
+2. `supabase db push` (applies every migration, 0001 to 0033 (plus `supabase/seed/agreement_draft.sql`, run by hand))
 3. **Authentication > URL Configuration:** set the Site URL to your live address and add `https://your-domain.com/login`, `https://your-domain.com/reset` and the `http://localhost:5173` versions of both as redirect URLs.
 4. **Authentication > Providers > Email:** keep "Confirm email" on.
 5. **Authentication > Emails > SMTP Settings: set up your own email service** (Resend, Brevo, Mailgun, Zoho and similar). Supabase's built-in sender is for testing only. It is limited to a few emails an hour and, on many projects, only delivers to your own team's addresses, which is the usual reason a new user "never gets the confirmation email". Verify your sending domain (SPF and DKIM) so messages do not land in spam.
@@ -211,3 +211,7 @@ Tenants who pay by bank transfer can upload their receipt in the portal; the lan
 Tenants can pay rent online with Paystack when the landlord has added a payout account and switched it on: the money goes straight to the landlord's bank account through a Paystack subaccount (Oga Landlord takes no share and pays no fee), and the payment is recorded with a receipt when Paystack confirms it.
 
 Plans are Basic, Pro and Business; Business is for landlords who contact the admin. The admin can switch the free beta on and off (when off, landlords still on it can see everything but must subscribe to add or change anything).
+
+Each state's agreement template can offer optional clauses (written by the lawyer, final once published). A landlord ticks the ones they and the tenant agreed; they are added as "Additional terms" and kept with the saved copy.
+
+Every paid plan can be bought monthly or for a year (12 months for the price of 11). Sharing the link shows a picture and short description (see public/og-image.png and index.html).

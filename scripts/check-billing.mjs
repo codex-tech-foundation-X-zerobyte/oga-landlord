@@ -130,4 +130,22 @@ ok("a contact-the-admin plan has no button and says how to reach the admin", () 
   assert.equal(c.button, null); assert.equal(c.disabled, true); assert.match(c.note, /WhatsApp 0803 000 0000/);
   assert.match(b.contactChoice("").note, /Contact the Oga Landlord admin/);
 });
+ok("a year is priced as 11 months, a month as itself, and the label says which", () => {
+  assert.equal(b.BILLED_MONTHS_PER_YEAR, 11);
+  assert.match(b.priceLabel(1500000, 1), /15,000 a month/);
+  assert.match(b.priceLabel(1500000, 12), /165,000 for 12 months/);
+  assert.equal(b.priceLabel(0, 12), "Free");
+});
+ok("a yearly subscription says you pay for 11 months and get 12", () => {
+  assert.equal(b.planChoice(null, "Pro", null, 12).button, "Subscribe for a year");
+  assert.match(b.planChoice(null, "Pro", null, 12).note, /11 months and get 12/);
+  assert.equal(b.planChoice(null, "Pro", null, 1).button, "Subscribe");
+  assert.equal(b.planChoice(null, "Pro", null, 1).note, "");
+});
+ok("renewing for a year adds twelve months after the days left, and an upgrade says what it costs", () => {
+  const r = b.planChoice({ out_kind: "renew", out_plan_code: "growth", out_price_kobo: 1500000, out_credit_kobo: 0, out_amount_kobo: 16500000, out_ends_at: "2028-02-12T00:00:00Z" }, "Pro", "2027-02-12T00:00:00Z", 12);
+  assert.equal(r.button, "Add a year"); assert.match(r.note, /12 months after/); assert.match(r.note, /165,000/);
+  const u = b.planChoice({ out_kind: "upgrade", out_plan_code: "portfolio", out_price_kobo: 2500000, out_credit_kobo: 8250000, out_amount_kobo: 19250000, out_ends_at: "2028-02-12T00:00:00Z" }, "Pro", "2027-02-12T00:00:00Z", 12);
+  assert.match(u.button, /192,500/); assert.match(u.note, /82,500 off/); assert.match(u.note, /pay for 11/);
+});
 console.log(`\nALL ${n} BILLING CHECKS PASSED`);

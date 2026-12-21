@@ -206,7 +206,7 @@ Also look at the Supabase logs for repeated errors, and the Landlords tab for pe
 
 
 ## Added 14 December 2026 (migrations 0024 and 0025)
-1. `supabase db push` applies 0021 to 0030 in order.
+1. `supabase db push` applies 0021 to 0032 in order.
 2. Deploy two functions: `supabase functions deploy admin-media-cleanup` and, because the shared file `_shared/paystack.ts` gained an error word, `supabase functions deploy paystack-checkout` (the webhook and paystack-manage do not need it).
 3. Admin → Health center → Capacity should show "Leftover photo and video files". Click "Clear leftover files" once and read the message.
 4. Samuel must approve the plan-change rule before this goes live: see "Changing plan" in CONTINUE.md section 5 (renewals add a month after the days left; upgrades get a credit for unused days; cheaper plans open when the current plan ends). With a real test-mode payment, upgrade from a cheaper plan and check the amount Paystack asks for is the reduced one.
@@ -226,3 +226,32 @@ Also look at the Supabase logs for repeated errors, and the Landlords tab for pe
 2. In Admin → Plans → Launch settings, type the contact line landlords see on the Business plan (a WhatsApp number or email).
 3. The free beta is ON until you switch it off there. Before you switch it OFF at launch: every landlord still on the Beta plan (the card tells you how many) can still see everything but cannot add or change anything until they subscribe, and new sign-ups start the same way. Switching it back on undoes it at once.
 4. A landlord you put on the Business plan: Admin → Landlords → their row → set their plan (the existing set-subscription control).
+
+## Added 18 December 2026 (migration 0031: optional agreement clauses)
+1. Nothing to deploy beyond `db push` and the web app. The app ships no clause wording.
+2. For each state, the lawyer's optional clauses go in Admin → Agreements → open the state's DRAFT → "Optional clauses" → Add a clause → Save clauses, before that version is published (clauses are final with the version). A state that already has a published version needs "Start a new version" first; the new draft starts with the old clauses.
+3. Try it once: make an agreement for a lease in a state that has a published version with clauses, tick one, download, then check the PDF, the saved copy and the tenant's portal all show it under "Additional terms".
+
+## Added 19 December 2026 (migration 0032: yearly plans, and the sharing image)
+1. Redeploy `paystack-checkout` (it now takes the months). Nothing else to deploy.
+2. The yearly price is 11 times the monthly price on Admin → Plans, so there is nothing to set. Check Plan and billing: the Yearly switch shows for example Pro at "N165,000 for 12 months".
+3. Share link: once the domain is live, paste the link into WhatsApp and check the picture and the words. If the address is not ogalandlord.com.ng, change the four addresses in `index.html` first (see CONTINUE.md).
+
+### The Paystack test-mode payment (do this once, with TEST keys, before launch)
+Never send a Paystack key to anyone. The secret key is set only as a Supabase function secret (`supabase secrets set PAYSTACK_SECRET_KEY=...`), and the webhook URL is set in the Paystack dashboard.
+1. Landlord: Settings → Online rent payments → pick a bank, enter a 10-digit TEST account number, Check account name, Save, tick "Let tenants pay rent online". In Paystack's test dashboard a subaccount with 0% for you should appear.
+2. Tenant (portal on, with a charge owing): Pay online → Continue to Paystack → pay with a Paystack test card.
+3. Within a minute: the tenant's receipts show the payment (method "Paid online") and the landlord's balance went down. In the Paystack test dashboard the transaction should show the subaccount and no share for you.
+4. From the Paystack dashboard, resend the same webhook: nothing new is recorded.
+5. Also try one plan payment (Plan and billing → Subscribe) and a yearly one, and look at the admin receipt.
+If a step fails, send the error text or a screenshot, never a key.
+
+## Added 21 December 2026 (migration 0033: security audit fixes)
+
+Deploy in this order: `supabase db push` (applies 0033), then `supabase functions deploy paystack-payout-account`, then the website. The new function needs the new database function, and the old website cannot save a bank account with the new function.
+
+- [ ] Authentication settings: **Secure password change** on, and minimum password length **10**. Without the first, someone holding an open session can change the password and then pass the new password check.
+- [ ] Do not switch on Supabase CAPTCHA without first updating the app: the payout password check signs in from the server and would fail.
+- [ ] Online rent now needs a verified payout account: verify on the Paystack dashboard, Mark verified in Admin, then the landlord switches it on.
+- [ ] Admin, Health: check "Rent paid but not recorded" regularly. Closing an entry records no payment and moves no money.
+- [ ] On staging: check that an agent limited to one property cannot invite another property's tenant, and that changing a bank account switches online rent off.

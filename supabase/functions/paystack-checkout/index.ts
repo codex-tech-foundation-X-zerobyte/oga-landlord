@@ -24,20 +24,21 @@ Deno.serve(async (req) => {
   const token = /^Bearer (\S+)$/.exec(auth ?? "")?.[1];
   if (!auth || !token) return reply({ error: "not_signed_in" }, 401);
 
-  let plan: unknown;
+  let plan: unknown, months: unknown;
   try {
-    plan = ((await req.json()) as { plan?: unknown }).plan;
+    const b = (await req.json()) as { plan?: unknown; months?: unknown };
+    plan = b.plan; months = b.months === undefined ? 1 : b.months;
   } catch {
     return reply({ error: "bad_request" }, 400);
   }
-  if (!isPlanCode(plan)) return reply({ error: "bad_request" }, 400);
+  if (!isPlanCode(plan) || (months !== 1 && months !== 12)) return reply({ error: "bad_request" }, 400);
 
   // Act as the signed-in person, so the database sees who is asking.
   const supabase = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const who = await supabase.auth.getUser(token); // check the token with the auth server, never just read it
   if (who.error || !who.data.user) return reply({ error: "not_signed_in" }, 401);
 
-  const made = await supabase.rpc("billing_create_checkout", { p_plan: plan });
+  const made = await supabase.rpc("billing_create_checkout", { p_plan: plan, p_months: months });
   if (made.error) return reply({ error: safeError(made.error.message) }, 400);
   const row = (Array.isArray(made.data) ? made.data[0] : made.data) as { out_reference: string; out_email: string; out_amount_kobo: number } | undefined;
   if (!row) return reply({ error: "unavailable" }, 502);

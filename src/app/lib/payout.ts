@@ -32,7 +32,7 @@ export function payoutStatus(a: Pick<PayoutAccount, "status" | "accept_online"> 
   if (a.status === "waiting") {
     return {
       headline: "Waiting for verification",
-      detail: "Before your very first payout, Paystack holds the money until your account has been verified with them. We do this as soon as we can. Tenants can already pay once you switch online payment on; Paystack keeps the money until your account is verified. " + PAYOUT_TIMING,
+      detail: "Before your very first payout, Paystack holds the money until your account has been verified with them. We do this as soon as we can. Once it is verified, you can switch online payment on. Until then tenants see your bank details. " + PAYOUT_TIMING,
       tone: "wait",
     };
   }

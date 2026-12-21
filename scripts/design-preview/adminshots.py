@@ -174,6 +174,11 @@ def rpc(name, a):
         t = f()
         if status_of(t) != "draft": return ("err", "template_is_final")
         t.update(title=a["p_title"], body=a["p_body"]); log("template_saved", f"{t['state']} v{t['version']}", dict(chars=len(a["p_body"]))); return None
+    if name == "admin_save_template_clauses":
+        t = f()
+        if status_of(t) != "draft": return ("err", "template_is_final")
+        if any(len(c["body"].strip()) < 20 for c in a["p_clauses"]): return ("err", "clause_body_invalid")
+        t["optional_clauses"] = a["p_clauses"]; log("template_clauses_saved", f"{t['state']} v{t['version']}", dict(clauses=len(a["p_clauses"]))); return None
     if name == "admin_publish_template":
         t = f(); n, u, m = problems(t["body"])
         if status_of(t) != "draft": return ("err", "template_is_final")
@@ -551,6 +556,16 @@ def run(pw, width):
     check(pg.get_by_role("button", name="Publish for Enugu").is_disabled(), w + "editor: still off until the draft is saved")
     pg.get_by_role("button", name="Save draft").click(); pg.wait_for_timeout(600)
     check("Draft saved." in pg.locator(".msg").last.inner_text(), w + "editor: save draft")
+    cl = pg.locator(".adm-clauses")
+    check("No optional clauses for this version." in cl.inner_text() and cl.get_by_role("button", name="Add a clause").is_enabled(), w + "clauses: a draft offers to add optional clauses")
+    cl.get_by_role("button", name="Add a clause").click(); cl.get_by_label("Title").fill("No pets"); cl.get_by_label("Text").fill("Too short.")
+    check("Save the clauses before you publish" in cl.inner_text(), w + "clauses: unsaved clauses say so before publishing")
+    cl.get_by_role("button", name="Save clauses").click(); pg.wait_for_timeout(600)
+    check("at least 20 characters" in cl.inner_text(), w + "clauses: a clause that is too short is refused in plain words")
+    cl.get_by_label("Text").fill("The Tenant shall not keep any animal in the Premises without written consent."); cl.get_by_role("button", name="Save clauses").click(); pg.wait_for_timeout(700)
+    saved_cl = next(t for t in TEMPLATES if t["state"] == "Enugu").get("optional_clauses", [])
+    check("Clauses saved." in pg.locator(".msg").last.inner_text() and len(saved_cl) == 1 and saved_cl[0]["id"] == "no-pets" and saved_cl[0]["title"] == "No pets", w + "clauses: a good clause is saved with an id made from its title")
+    shot("clauses")
     body.fill(GOOD + "\n\n{{tenant_nickname}}")
     check("Unknown details: tenant_nickname" in pg.locator(".adm-checks").inner_text(), w + "editor: an unknown detail is named")
     body.fill(GOOD)

@@ -11,6 +11,9 @@ const PROBLEMS: Record<string, string> = {
   payment_unavailable: "Paystack is not answering right now. Please try again in a little while.",
   not_allowed: "Only landlords can set a payout account.",
   bad_request: "Please check the bank and account number.",
+  password_needed: "Enter your password to save the account.",
+  wrong_password: "That password is not right.",
+  rate_limited: "Too many tries. Please wait an hour and try again.",
   online_not_available: "Your landlord has not switched online payment on yet.",
   plan_inactive: "Your landlord’s plan has ended, so payments can’t be started right now.",
   already_paid: "This charge has already been paid.",
@@ -30,7 +33,7 @@ async function call<T>(fn: string, body: Record<string, unknown>): Promise<T> {
 
 export const loadBanks = async (): Promise<Bank[]> => (await call<{ banks: Bank[] }>("paystack-payout-account", { action: "banks" })).banks;
 export const resolveAccount = async (bank_code: string, account_number: string): Promise<string> => (await call<{ account_name: string }>("paystack-payout-account", { action: "resolve", bank_code, account_number })).account_name;
-export const saveAccount = async (bank_code: string, account_number: string): Promise<AccountResult> => (await call<{ account: AccountResult }>("paystack-payout-account", { action: "save", bank_code, account_number })).account;
+export const saveAccount = async (bank_code: string, account_number: string, password: string): Promise<AccountResult> => (await call<{ account: AccountResult }>("paystack-payout-account", { action: "save", bank_code, account_number, password })).account;
 
 export async function loadMyPayoutAccount(): Promise<PayoutAccount | null> {
   const { data, error } = await supabase.from("payout_accounts").select("owner_id, bank_code, bank_name, account_number, account_name, subaccount_code, accept_online, status").limit(1);

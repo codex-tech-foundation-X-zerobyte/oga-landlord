@@ -5,6 +5,7 @@ import { Kpi } from "./AdminCharts";
 import { HeaderActions } from "./HeaderActions";
 import { AdminMediaCleanup } from "./AdminMediaCleanup";
 import { AdminPayoutAccounts } from "./AdminPayoutAccounts";
+import { AdminRentReviews } from "./AdminRentReviews";
 
 // One page for everything that can quietly go wrong: subscriptions, billing,
 // data checks, capacity, customers and security. All numbers come from
@@ -283,6 +284,7 @@ export function AdminHealthCenter() {
           <p className="ol-field-help">Capacity counts are not available yet.</p>
         )}
         <AdminMediaCleanup />
+        <AdminRentReviews />
         <AdminPayoutAccounts />
       </Panel>
 

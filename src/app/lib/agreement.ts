@@ -220,3 +220,24 @@ export function buildAgreementPdf(a: AgreementPdf): Uint8Array<ArrayBuffer> {
   });
   return buildPdfPages(pages, `${a.title} - ${a.tenantName}`);
 }
+
+/** An optional clause a state's template offers (written by the lawyer, kept with the template, final once published). */
+export interface OptionalClause { id: string; title: string; body: string }
+
+export const clauseLetter = (i: number) => String.fromCharCode(65 + (i % 26));
+
+/** The template text with the chosen optional clauses added after the numbered clauses, lettered A, B, C, ahead of the signature block.
+ *  The database keeps the same clauses with a saved copy, so the text is made the same way everywhere. */
+export function withClauses(body: string, clauses: OptionalClause[]): string {
+  if (clauses.length === 0) return body;
+  const one = (t: string) => t.replace(/\s+/g, " ").trim();
+  return `${body.trimEnd()}\n\n# ADDITIONAL TERMS AGREED BY BOTH PARTIES\n\n${clauses.map((c, i) => `# ${clauseLetter(i)}. ${one(c.title)}\n\n${c.body.trim()}`).join("\n\n")}`;
+}
+
+/** A short id for a new clause, made from its title and never one already taken: "No pets!" becomes "no-pets". */
+export function clauseId(title: string, taken: string[]): string {
+  const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "clause";
+  let id = base.length >= 2 ? base : `${base}-1`, n = 2;
+  while (taken.includes(id)) id = `${base.slice(0, 26)}-${n++}`;
+  return id;
+}

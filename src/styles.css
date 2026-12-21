@@ -502,3 +502,13 @@ h1 em, h2 em { font-style: normal; color: inherit; }
 .crest { display: block; max-width: 100%; height: auto; }
 .footcrest { margin-bottom: 12px; }
 .top .logo { gap: 10px; }
+
+/* optional clauses (admin editor) */
+.adm-clauses { display: grid; gap: 12px; margin: 14px 0; }
+.adm-clauses h4 { font: 400 20px/1.1 var(--serif); }
+.adm-clause { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--ln); border-radius: 14px; background: var(--sf); }
+
+/* a two-way choice (Monthly / Yearly) */
+.seg { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 14px; background: var(--sf); border: 1px solid var(--ln); border-radius: 999px; }
+.seg button { border: 0; background: transparent; padding: 8px 16px; border-radius: 999px; font: inherit; cursor: pointer; color: var(--mut); }
+.seg button.on { background: var(--ink, #1c1640); color: #fff; }

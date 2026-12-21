@@ -51,6 +51,9 @@ begin
   perform test.is(test.try(T1, 'select public.set_accept_online(true)') like '%no_payout_account%', true, 'a tenant has no switch to flip');
   perform test.is(test.try(OT, 'select public.set_accept_online(true)') like '%no_payout_account%', true, 'a landlord with no payout account cannot switch it on');
   perform test.is(test.try(LL, 'select public.set_accept_online(true)'), 'OK', 'the landlord switches it on');
+  perform test.is(test.val(T1, 'select public.tenant_can_pay_online()::text'), 'false', 'but an unverified account takes no payments');
+  perform test.is(test.try(T1, format($f$select * from public.rent_create_checkout(%L, 1000000)$f$, rent1)) like '%online_not_available%', true, 'and no checkout can be started');
+  update public.payout_accounts set status = 'verified' where owner_id = LL;
   perform test.is(test.val(T1, 'select public.tenant_can_pay_online()::text'), 'true', 'now the tenant can see "Pay online"');
   perform test.is(test.val(T2, 'select public.tenant_can_pay_online()::text'), 'true', 'and so can the neighbour in the same landlord''s building');
   perform test.is(test.val(OT, 'select public.tenant_can_pay_online()::text'), 'false', 'but not someone with no tenancy');
@@ -119,6 +122,7 @@ begin
   update public.subscriptions set status = 'active' where owner_id = LL;
 
   -- ===== admin: verifying the payout account =====
+  update public.payout_accounts set status = 'waiting' where owner_id = LL;
   perform test.is(test.try(LL, 'select * from public.admin_list_payout_accounts()') like '%not_allowed%', true, 'a landlord cannot list payout accounts');
   perform test.is(test.try(LL, format($f$select public.admin_verify_payout_account(%L)$f$, LL)) like '%not_allowed%', true, 'nor verify their own');
   perform test.is(pg_temp.adm27('select out_status || ''|'' || out_last4 || ''|'' || out_bank_name from public.admin_list_payout_accounts() limit 1'), 'waiting|6789|GTBank', 'the admin sees the account as waiting, with only the last four digits');

@@ -1,9 +1,9 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/Icons";
 import { useAuth } from "../AuthProvider";
-import { PlanRow, SubRow, callbackReference, canSubscribe, checkoutMessage, isPaystackUrl, limitText, outcomeOf, contactChoice, planChoice, plansForSale, priceText, subscriptionState, type Outcome, type Quote } from "../lib/billing";
+import { PlanRow, SubRow, callbackReference, canSubscribe, checkoutMessage, isPaystackUrl, limitText, outcomeOf, contactChoice, planChoice, plansForSale, priceLabel, type Months, subscriptionState, type Outcome, type Quote } from "../lib/billing";
 import { friendlyError } from "../lib/errors";
 import { usePublicSettings } from "../lib/settings";
 import { supabase } from "../supabase";
@@ -31,6 +31,8 @@ export function Billing() {
   const [sub, setSub] = useState<SubRow | null>(null);
   const [usage, setUsage] = useState<{ units: number; agents: number } | null>(null);
   const settings = usePublicSettings();
+  const monthsRef = useRef<Months>(1);
+  const [months, setMonths] = useState<Months>(1);
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -53,7 +55,7 @@ export function Billing() {
     if (paidAndRunning) {
       const codes = ((p.data ?? []) as PlanRow[]).filter((x) => x.active && x.price_kobo > 0 && !x.contact_admin).map((x) => x.code);
       const got = await Promise.all(codes.map(async (c) => {
-        const r = await supabase.rpc("billing_quote", { p_plan: c });
+        const r = await supabase.rpc("billing_quote", { p_plan: c, p_months: monthsRef.current });
         return [c, ((r.data ?? []) as Quote[])[0]] as const;
       }));
       setQuotes(Object.fromEntries(got.filter((g): g is readonly [string, Quote] => !!g[1])));
@@ -61,8 +63,9 @@ export function Billing() {
   }, []);
 
   useEffect(() => {
+    monthsRef.current = months;
     if (profile?.role === "landlord") void load();
-  }, [profile?.role, load]);
+  }, [profile?.role, load, months]);
 
   // Coming back from Paystack: the address only tells us WHICH checkout to look at. Whether it was paid is read from our own records,
   // which are updated by Paystack's signed message, so a made-up address can never unlock anything.
@@ -94,7 +97,7 @@ export function Billing() {
   async function subscribe(plan: PlanRow) {
     setBusy(plan.code);
     setError("");
-    const { data, error: err } = await supabase.functions.invoke("paystack-checkout", { body: { plan: plan.code } });
+    const { data, error: err } = await supabase.functions.invoke("paystack-checkout", { body: { plan: plan.code, months } });
     if (err) {
       setBusy("");
       return setError(checkoutMessage(await errorWord(err)));
@@ -166,15 +169,19 @@ export function Billing() {
           </div>
 
           <h2>Plans</h2>
+          <div className="seg" role="group" aria-label="Billing period">
+            <button type="button" className={months === 1 ? "on" : ""} aria-pressed={months === 1} onClick={() => setMonths(1)}>Monthly</button>
+            <button type="button" className={months === 12 ? "on" : ""} aria-pressed={months === 12} onClick={() => setMonths(12)}>Yearly · 1 month free</button>
+          </div>
           {!allowed && <p className="muted">You already have a subscription. Use <strong>Manage billing</strong> to update your card or cancel; you can pick a different plan once it ends.</p>}
           <div className="plangrid">
             {forSale.map((p) => {
               const mine = sub?.plan_code === p.code && sub.status === "active";
-              const choice = p.contact_admin ? contactChoice(settings.admin_contact) : planChoice(quotes[p.code] ?? null, current?.name ?? "your plan", sub?.current_period_end ?? null);
+              const choice = p.contact_admin ? contactChoice(settings.admin_contact) : planChoice(quotes[p.code] ?? null, current?.name ?? "your plan", sub?.current_period_end ?? null, months);
               return (
                 <div key={p.code} className={`card plancard${mine ? " current" : ""}`}>
                   <h3>{p.name}</h3>
-                  <p className="planprice">{p.contact_admin ? "Contact the admin" : priceText(p.price_kobo)}</p>
+                  <p className="planprice">{p.contact_admin ? "Contact the admin" : priceLabel(p.price_kobo, months)}</p>
                   <ul>
                     <li>{limitText(p.max_units, "unit", "units")}</li>
                     <li>{p.max_agents === 0 ? "No agents" : limitText(p.max_agents, "active agent", "active agents")}</li>
@@ -191,7 +198,7 @@ export function Billing() {
             })}
           </div>
           {forSale.length === 0 && <div className="card empty"><p className="muted">Paid plans aren’t open yet. You’re all set on your current plan.</p></div>}
-          <p className="muted">Payments are one-time for one month at the price shown. Nothing renews automatically and your card is never stored by Oga Landlord. Payments are handled by Paystack on their own secure page. We never see or store your card details.</p>
+          <p className="muted">Payments are one-time, for a month or for a year (a year is 12 months for the price of 11), at the price shown. Nothing renews automatically and your card is never stored by Oga Landlord. Payments are handled by Paystack on their own secure page. We never see or store your card details.</p>
         </>
       )}
     </section>

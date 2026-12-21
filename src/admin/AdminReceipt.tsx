@@ -8,7 +8,7 @@ export type ReceiptTarget = { kind: "plan"; reference: string } | { kind: "rent"
 interface PlanReceipt {
   kind: "plan"; reference: string; landlord_name: string; email: string; plan_code: string; plan_name: string; amount_kobo: number;
   /** how this payment was made up (migration 0026); an older answer has neither */
-  change_kind?: "new" | "renew" | "upgrade"; credit_kobo?: number;
+  change_kind?: "new" | "renew" | "upgrade"; credit_kobo?: number; months?: number;
   fee_kobo: number | null; transaction_id: string | null; channel: string | null; status: "success" | "failed" | "pending";
   created_at: string; paid_at: string | null; period_start: string | null; period_end: string | null;
   dispute: { status: string; resolution: string | null; category: string | null; due_at: string | null; resolved_at: string | null } | null;
@@ -41,6 +41,7 @@ export function receiptRows(r: Receipt): { heading: string; reference: string; r
     if (r.change_kind === "renew") made.push(["Payment type", "Renewal: a month added after the days left"]);
     if (r.change_kind === "upgrade") made.push(["Payment type", "Upgrade to this plan"]);
     if ((r.credit_kobo ?? 0) > 0) made.push(["Credit for unused days", `${naira(r.credit_kobo ?? 0)} off the plan price of ${naira(r.amount_kobo + (r.credit_kobo ?? 0))}`]);
+    if (r.months === 12) made.unshift(["Period bought", "12 months, paid for as 11"]);
     rows.splice(3, 0, ...made);
     if (r.dispute) rows.push(["Dispute", `${words(r.dispute.status)}${r.dispute.resolution ? `, ${words(r.dispute.resolution)}` : ""}${r.dispute.due_at && !r.dispute.resolved_at ? `, reply by ${day(r.dispute.due_at)}` : ""}`]);
     return { heading: "PLAN PAYMENT RECEIPT", reference: r.reference, rows };

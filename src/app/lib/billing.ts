@@ -8,6 +8,16 @@ export interface SubRow {
 }
 
 /** Plans are billed monthly. 0 is the free beta. */
+/** A year is paid for as 11 months. This only decides what the page says before a quote exists: the database sets the real amount. */
+export const BILLED_MONTHS_PER_YEAR = 11;
+export type Months = 1 | 12;
+
+/** "N15,000 a month" or "N165,000 for 12 months". */
+export function priceLabel(kobo: number, months: Months): string {
+  if (kobo <= 0) return "Free";
+  return months === 12 ? `${formatNaira(kobo * BILLED_MONTHS_PER_YEAR)} for 12 months` : `${formatNaira(kobo)} a month`;
+}
+
 export function priceText(kobo: number): string {
   return kobo <= 0 ? "Free" : `${formatNaira(kobo)} a month`;
 }
@@ -123,18 +133,19 @@ export interface Quote { out_kind: "new" | "renew" | "upgrade" | "downgrade"; ou
 export interface PlanChoice { button: string | null; note: string; disabled: boolean }
 
 /** The words and the button on one plan card for someone who already has a paid plan. With no quote (nothing paid yet, or it could not be fetched) it is the plain Subscribe button. */
-export function planChoice(q: Quote | null, currentName: string, currentEnd: string | null): PlanChoice {
+export function planChoice(q: Quote | null, currentName: string, currentEnd: string | null, months: Months = 1): PlanChoice {
   const endText = currentEnd ? formatDate(currentEnd.slice(0, 10)) : "";
-  if (!q || q.out_kind === "new") return { button: "Subscribe", note: "", disabled: false };
+  const span = months === 12 ? "12 months" : "a month";
+  if (!q || q.out_kind === "new") {
+    return { button: months === 12 ? "Subscribe for a year" : "Subscribe", note: months === 12 ? "You pay for 11 months and get 12." : "", disabled: false };
+  }
   switch (q.out_kind) {
     case "renew":
-      return { button: "Add another month", note: `Adds a month after ${endText || "your current month"}. You pay ${formatNaira(q.out_amount_kobo)} and lose none of the days you have left.`, disabled: false };
+      return { button: months === 12 ? "Add a year" : "Add another month", note: `Adds ${span} after ${endText || "your current paid time"}. You pay ${formatNaira(q.out_amount_kobo)}${months === 12 ? " (11 months' price)" : ""} and lose none of the days you have left.`, disabled: false };
     case "upgrade":
       return {
         button: `Upgrade for ${formatNaira(q.out_amount_kobo)}`,
-        note: q.out_credit_kobo > 0
-          ? `${formatNaira(q.out_credit_kobo)} off for the days you have left on ${currentName}. A fresh month on this plan starts today.`
-          : "A fresh month on this plan starts today.",
+        note: (q.out_credit_kobo > 0 ? `${formatNaira(q.out_credit_kobo)} off for the time you have left on ${currentName}. ` : "") + `${months === 12 ? "12 months" : "A fresh month"} on this plan ${months === 12 ? "start today, and you pay for 11." : "starts today."}`,
         disabled: false,
       };
     case "downgrade":

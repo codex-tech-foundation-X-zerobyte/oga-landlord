@@ -36,6 +36,10 @@ const server = realServe({ port: 0, hostname: "127.0.0.1", onListen: () => {} },
     return h ? asJson(h(JSON.parse(call.body || "{}"))) : asJson({ status: 404, body: { message: "no such function" } });
   }
   if (u.pathname === "/auth/v1/user") return asJson(authUser);
+  if (u.pathname === "/auth/v1/token") return JSON.parse(call.body).password === "right-password"
+    ? asJson({ status: 200, body: { access_token: "a.b.c", refresh_token: "r", token_type: "bearer", expires_in: 3600, user: authUser.body } })
+    : asJson({ status: 400, body: { error: "invalid_grant", error_description: "Invalid login credentials" } });
+  if (u.pathname === "/auth/v1/logout") return asJson({ status: 200, body: {} });
   const asRows = (row: unknown) => asJson({ status: 200, body: row ? [row] : [] });
   if (u.pathname === "/rest/v1/profiles") return asRows(profileRow);
   if (u.pathname === "/rest/v1/payout_accounts") { if (req.method === "GET") return asRows(payoutRow); upserts.push(JSON.parse(call.body || "{}")); return asJson({ status: 201, body: [] }); }
@@ -77,7 +81,7 @@ async function sign(body: string, secret = SECRET): Promise<string> {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
   return [...new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(body)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-const reset = () => { profileRow = { role: "landlord", full_name: "Chinedu Okeke" }; payoutRow = null; upserts = []; calls = []; rpc = {}; tableRows = []; authUser = { status: 200, body: { id: "user-1", aud: "authenticated", role: "authenticated", email: "a@b.test" } }; paystack = () => ({ status: 200, body: {} }); };
+const reset = () => { profileRow = { role: "landlord", full_name: "Chinedu Okeke" }; payoutRow = null; upserts = []; calls = []; rpc = { payout_lookup_take: () => ({ status: 200, body: true }) }; tableRows = []; authUser = { status: 200, body: { id: "user-1", aud: "authenticated", role: "authenticated", email: "a@b.test" } }; paystack = () => ({ status: 200, body: {} }); };
 const hook = async (body: string, sig?: string | null) => webhook(new Request("https://x.test/hook", { method: "POST", body, headers: sig === null ? {} : { "x-paystack-signature": sig ?? (await sign(body)) } }));
 const rpcCalls = () => calls.filter((c) => c.url.includes("/rest/v1/rpc/"));
 
@@ -175,6 +179,19 @@ const post = (h: Handler, body: unknown, headers: Record<string, string> = { Aut
   h(new Request("https://x.test/fn", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json", ...headers } }));
 const ROW = { out_reference: "ol_ref00001", out_email: "o@x.test", out_amount_kobo: 1500000 };
 
+t("checkout: a year is asked for as 12 months, only 1 or 12 are accepted, and the database sets the amount", async () => {
+  reset(); rpc.billing_create_checkout = () => ({ status: 200, body: [{ ...ROW, out_amount_kobo: 16500000 }] });
+  paystack = () => ({ status: 200, body: { status: true, data: { authorization_url: "https://checkout.paystack.com/yr" } } });
+  const res = await post(checkout, { plan: "growth", months: 12 });
+  assertEquals(res.status, 200);
+  const args = JSON.parse(rpcCalls()[0].body); assertEquals([args.p_plan, args.p_months], ["growth", 12]);
+  assertEquals(JSON.parse(calls.find((c) => c.url.includes("transaction/initialize"))!.body).amount, 16500000);
+  reset(); rpc.billing_create_checkout = () => ({ status: 200, body: [ROW] });
+  paystack = () => ({ status: 200, body: { status: true, data: { authorization_url: "https://checkout.paystack.com/mo" } } });
+  await post(checkout, { plan: "growth" });
+  assertEquals(JSON.parse(rpcCalls()[0].body).p_months, 1, "no months means one month");
+  for (const bad of [6, 0, -12, 12.5, "12", null]) { reset(); assertEquals((await post(checkout, { plan: "growth", months: bad })).status, 400, String(bad)); assertEquals(rpcCalls().length, 0); }
+});
 t("checkout: browsers from the app may call it, others get no permission", async () => {
   reset();
   const ok = await checkout(new Request("https://x.test/fn", { method: "OPTIONS", headers: { Origin: SITE } }));
@@ -211,7 +228,7 @@ t("checkout: the database's refusal is passed on in one safe word, never raw tex
 });
 t("checkout: a good request asks Paystack for a page with the right details and returns its address", async () => {
   reset();
-  rpc.billing_create_checkout = (a) => { assertEquals(a, { p_plan: "growth" }); return { status: 200, body: [ROW] }; };
+  rpc.billing_create_checkout = (a) => { assertEquals(a, { p_plan: "growth", p_months: 1 }); return { status: 200, body: [ROW] }; };
   paystack = () => ({ status: 200, body: { status: true, data: { authorization_url: "https://checkout.paystack.com/abc123", reference: "ol_ref00001" } } });
   const res = await post(checkout, { plan: "growth" });
   assertEquals(res.status, 200);
@@ -318,7 +335,7 @@ t("payout account: the bank list is passed on as names and codes only", async ()
 });
 t("payout account: checks the inputs before asking Paystack anything", async () => {
   reset();
-  for (const bad of [{ action: "resolve", bank_code: "058", account_number: "123" }, { action: "resolve", bank_code: "$$", account_number: "0123456789" }, { action: "save", bank_code: "058" }, { action: "nonsense", bank_code: "058", account_number: "0123456789" }]) {
+  for (const bad of [{ action: "resolve", bank_code: "058", account_number: "123" }, { action: "resolve", bank_code: "$$", account_number: "0123456789" }, { action: "save", password: "right-password", bank_code: "058" }, { action: "nonsense", bank_code: "058", account_number: "0123456789" }]) {
     assertEquals((await post(payoutAccount, bad)).status, 400, JSON.stringify(bad));
   }
   assertEquals(calls.filter((c) => c.url.includes("api.paystack.co")).length, 0);
@@ -326,14 +343,14 @@ t("payout account: checks the inputs before asking Paystack anything", async () 
 const BANKS = { status: true, data: [{ name: "GTBank", code: "058", active: true }] };
 t("payout account: an account Paystack cannot find is refused and nothing is stored", async () => {
   reset(); paystack = (c) => c.url.includes("/bank/resolve") ? { status: 422, body: { status: false, message: "Could not resolve account name" } } : { status: 200, body: BANKS };
-  const res = await post(payoutAccount, { action: "save", bank_code: "058", account_number: "0123456789" });
+  const res = await post(payoutAccount, { action: "save", password: "right-password", bank_code: "058", account_number: "0123456789" });
   assertEquals(res.status, 404); assertEquals(upserts.length, 0); assert(!calls.some((c) => c.url.includes("/subaccount")));
 });
 t("payout account: a new account makes a subaccount with 0% for Oga Landlord, using the name Paystack found, and waits for verification", async () => {
   reset();
   paystack = (c) => c.url.includes("/bank/resolve") ? { status: 200, body: { status: true, data: { account_name: "OKEKE CHINEDU" } } }
     : c.url.includes("/bank?") ? { status: 200, body: BANKS } : c.url.endsWith("/subaccount") ? { status: 201, body: { status: true, data: { subaccount_code: "ACCT_abc123xyz" } } } : { status: 404, body: {} };
-  const res = await post(payoutAccount, { action: "save", bank_code: "058", account_number: "0123456789", account_name: "MY OWN CHOSEN NAME" });
+  const res = await post(payoutAccount, { action: "save", password: "right-password", bank_code: "058", account_number: "0123456789", account_name: "MY OWN CHOSEN NAME" });
   const b = await res.json();
   assertEquals(b.account, { bank_name: "GTBank", last4: "6789", account_name: "OKEKE CHINEDU", status: "waiting", accept_online: false });
   const made = JSON.parse(calls.find((c) => c.url.endsWith("/subaccount"))!.body);
@@ -346,17 +363,30 @@ t("payout account: a new account makes a subaccount with 0% for Oga Landlord, us
 t("payout account: saving the same account again changes nothing at Paystack; a changed one updates the subaccount and waits again", async () => {
   reset(); payoutRow = { subaccount_code: "ACCT_abc123xyz", bank_code: "058", account_number: "0123456789", status: "verified", accept_online: true };
   paystack = (c) => c.url.includes("/bank/resolve") ? { status: 200, body: { status: true, data: { account_name: "OKEKE CHINEDU" } } } : c.url.includes("/bank?") ? { status: 200, body: BANKS } : { status: 200, body: { status: true, data: {} } };
-  let b = await (await post(payoutAccount, { action: "save", bank_code: "058", account_number: "0123456789" })).json();
+  let b = await (await post(payoutAccount, { action: "save", password: "right-password", bank_code: "058", account_number: "0123456789" })).json();
   assertEquals([b.account.status, b.account.accept_online], ["verified", true]); assertEquals(upserts.length, 0);
   assert(!calls.some((c) => c.url.includes("/subaccount")), "nothing was sent to Paystack");
-  b = await (await post(payoutAccount, { action: "save", bank_code: "058", account_number: "0987654321" })).json();
-  assertEquals([b.account.status, b.account.accept_online], ["waiting", true]);
+  b = await (await post(payoutAccount, { action: "save", password: "right-password", bank_code: "058", account_number: "0987654321" })).json();
+  assertEquals([b.account.status, b.account.accept_online], ["waiting", false]);
   const put = calls.find((c) => c.method === "PUT")!; assert(put.url.endsWith("/subaccount/ACCT_abc123xyz"));
   assertEquals((upserts[0] as Record<string, unknown>).verified_at, null);
 });
+t("payout account: saving needs the right password", async () => {
+  for (const [password, status] of [[undefined, 400], ["wrong", 403]] as const) {
+    reset();
+    const res = await post(payoutAccount, { action: "save", bank_code: "058", account_number: "0123456789", password });
+    assertEquals(res.status, status); assertEquals(upserts.length, 0);
+    assert(!calls.some((c) => c.url.includes("api.paystack.co")), "Paystack was not asked");
+  }
+});
+t("payout account: no lookups left means Paystack is not asked", async () => {
+  reset(); rpc.payout_lookup_take = () => ({ status: 200, body: false });
+  const res = await post(payoutAccount, { action: "resolve", bank_code: "058", account_number: "0123456789" });
+  assertEquals(res.status, 429); assert(!calls.some((c) => c.url.includes("api.paystack.co")));
+});
 t("payout account: Paystack being down stores nothing", async () => {
   reset(); paystack = () => "throw";
-  const res = await post(payoutAccount, { action: "save", bank_code: "058", account_number: "0123456789" });
+  const res = await post(payoutAccount, { action: "save", password: "right-password", bank_code: "058", account_number: "0123456789" });
   assertEquals(res.status, 502); assertEquals(upserts.length, 0);
 });
 

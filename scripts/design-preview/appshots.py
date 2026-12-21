@@ -144,10 +144,10 @@ def handle(route, request):
     if p == "/rest/v1/rpc/public_settings":
         return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps(dict(beta_mode=not os.environ.get("BETAOFF"), admin_contact="WhatsApp 0803 000 0000")))
     if p == "/rest/v1/rpc/billing_quote":
-        plan = json.loads(request.post_data or "{}").get("p_plan")      # Growth with 60 days left: a month's credit is the full 15,000
+        qb = json.loads(request.post_data or "{}"); plan = qb.get("p_plan"); mult = 11 if qb.get("p_months") == 12 else 1      # Growth with 60 days left: a month's credit is the full 15,000
         quote = dict(starter=dict(out_kind="downgrade", out_price_kobo=750000, out_credit_kobo=0, out_amount_kobo=750000),
-                     growth=dict(out_kind="renew", out_price_kobo=1500000, out_credit_kobo=0, out_amount_kobo=1500000),
-                     portfolio=dict(out_kind="upgrade", out_price_kobo=2500000, out_credit_kobo=1500000, out_amount_kobo=1000000)).get(plan)
+                     growth=dict(out_kind="renew", out_price_kobo=1500000, out_credit_kobo=0, out_amount_kobo=1500000 * mult),
+                     portfolio=dict(out_kind="upgrade", out_price_kobo=2500000, out_credit_kobo=1500000, out_amount_kobo=2500000 * mult - 1500000)).get(plan)
         return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps([dict(out_plan_code=plan, out_ends_at="2027-03-14T00:00:00+00:00", **quote)] if quote else []))
     if p.startswith("/rest/v1/rpc/"):
         return route.fulfill(status=200, headers=hdr, content_type="application/json", body=json.dumps(RPC.get(p.split("/")[-1], [])))

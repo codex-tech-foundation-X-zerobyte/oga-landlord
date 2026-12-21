@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
   const me = { error: meRows.error, data: (meRows.data ?? [])[0] as { role?: string; full_name?: string } | undefined };
   if (me.error || me.data?.role !== "landlord") return reply({ error: "not_allowed" }, 403);
 
-  const body = (await req.json().catch(() => ({}))) as { action?: unknown; bank_code?: unknown; account_number?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { action?: unknown; bank_code?: unknown; account_number?: unknown; password?: unknown };
   const paystack = async (path: string, init: RequestInit = {}) => {
     const res = await fetch(`${PS}${path}`, { ...init, headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" }, signal: AbortSignal.timeout(15_000) });
     return { ok: res.ok, body: (await res.json().catch(() => ({}))) as { status?: boolean; data?: unknown; message?: string } };
@@ -60,11 +60,23 @@ Deno.serve(async (req) => {
     if (!isBankCode(body.bank_code) || !isAccountNumber(body.account_number)) return reply({ error: "bad_request" }, 400);
     const bank = body.bank_code, number = body.account_number;
 
+    if (body.action !== "resolve" && body.action !== "save") return reply({ error: "bad_request" }, 400);
+    // Every name lookup costs one of a limited number, so this cannot be used to look up strangers in bulk or to guess passwords.
+    const taken = await asCaller.rpc("payout_lookup_take");
+    if (taken.error) return reply({ error: "unavailable" }, 502);
+    if (taken.data !== true) return reply({ error: "rate_limited" }, 429);
+
     if (body.action === "resolve") {
       const name = await resolve(bank, number);
       return name ? reply({ account_name: name }) : reply({ error: "account_not_found" }, 404);
     }
-    if (body.action !== "save") return reply({ error: "bad_request" }, 400);
+    // Changing where rent goes needs the password again: an open session on its own is not enough.
+    const email = who.data.user.email;
+    if (!email || typeof body.password !== "string" || body.password.length < 1 || body.password.length > 200) return reply({ error: "password_needed" }, 400);
+    const checker = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const signedIn = await checker.auth.signInWithPassword({ email, password: body.password });
+    if (signedIn.error) return reply({ error: "wrong_password" }, 403);
+    await checker.auth.signOut({ scope: "local" }); // only the throwaway session made for this check
 
     const [name, list] = await Promise.all([resolve(bank, number), banks()]);
     const bankName = list?.find((b) => b.code === bank)?.name;
@@ -91,10 +103,10 @@ Deno.serve(async (req) => {
     }
     const saved = await admin.from("payout_accounts").upsert({
       owner_id: uid, bank_code: bank, bank_name: bankName, account_number: number, account_name: name, subaccount_code: code,
-      status: "waiting", verified_at: null, verified_by: null, accept_online: existing.data?.accept_online ?? false, updated_at: new Date().toISOString(),
+      status: "waiting", verified_at: null, verified_by: null, accept_online: false, updated_at: new Date().toISOString(),
     }, { onConflict: "owner_id" });
     if (saved.error) return reply({ error: "unavailable" }, 502);
-    return reply({ account: { bank_name: bankName, last4: number.slice(-4), account_name: name, status: "waiting", accept_online: existing.data?.accept_online ?? false } });
+    return reply({ account: { bank_name: bankName, last4: number.slice(-4), account_name: name, status: "waiting", accept_online: false } });
   } catch {
     return reply({ error: "payment_unavailable" }, 502);
   }

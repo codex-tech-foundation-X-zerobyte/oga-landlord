@@ -10,6 +10,7 @@ export function PayoutAccountCard() {
   const [bank, setBank] = useState("");
   const [number, setNumber] = useState("");
   const [found, setFound] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -20,7 +21,7 @@ export function PayoutAccountCard() {
   useEffect(() => { void load(); }, [load]);
 
   async function openForm() {
-    setEditing(true); setError(""); setNote(""); setFound("");
+    setEditing(true); setError(""); setNote(""); setFound(""); setPassword("");
     if (!banks) {
       try { setBanks(await loadBanks()); } catch (e) { setError(e instanceof Error ? e.message : "The list of banks could not be loaded."); }
     }
@@ -36,8 +37,9 @@ export function PayoutAccountCard() {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!found) return setError("Check the account name first.");
+    if (!password) return setError("Enter your password to save the account.");
     setBusy(true); setError("");
-    try { await saveAccount(bank, number.trim()); setEditing(false); setNumber(""); setFound(""); setNote("Saved. We will verify your account with Paystack."); await load(); }
+    try { await saveAccount(bank, number.trim(), password); setEditing(false); setNumber(""); setFound(""); setPassword(""); setNote("Saved. We will verify your account with Paystack."); await load(); }
     catch (err) { setError(err instanceof Error ? err.message : "That didn’t work."); } finally { setBusy(false); }
   }
   async function toggle(on: boolean) {
@@ -56,7 +58,7 @@ export function PayoutAccountCard() {
       {note && <p className="msg ok" role="status">{note}</p>}
       <p><strong>{st.headline}</strong>{account ? ` · ${maskedAccount(account)} · ${account.account_name}` : ""}</p>
       <p className="muted">{st.detail}</p>
-      {account && !editing && (
+      {account?.status === "verified" && !editing && (
         <label className="check"><input type="checkbox" checked={account.accept_online} disabled={busy} onChange={(e) => void toggle(e.target.checked)} /> Let tenants pay rent online</label>
       )}
       {!editing && <div className="row"><button className="bt" type="button" onClick={() => void openForm()}>{account ? "Change account" : "Add payout account"}</button></div>}
@@ -72,11 +74,12 @@ export function PayoutAccountCard() {
           {found
             ? <p className="msg ok" role="status">Account name: <strong>{found}</strong>. If this is not you, don’t save.</p>
             : <div className="row"><button className="bt" type="button" disabled={busy || !bank || !isAccountNumber(number)} onClick={() => void check()}>{busy ? "Checking…" : "Check account name"}</button></div>}
+          {found && <label>Your password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>}
           <div className="row">
             <button className="bt dark" type="submit" disabled={busy || !found}>{busy ? "Saving…" : "Save account"}</button>
             <button className="bt" type="button" onClick={() => { setEditing(false); setError(""); }} disabled={busy}>Cancel</button>
           </div>
-          <p className="muted">A new or changed account starts as “waiting for verification”.</p>
+          <p className="muted">A new or changed account waits for verification, and online payment stays off until you switch it on again.</p>
         </form>
       )}
     </div>

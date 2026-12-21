@@ -252,4 +252,28 @@ ok("saved agreement: a failed save is always explained in words, never silent", 
   assert.ok(!sv.saveFailure("raw database text P0001").includes("P0001"));
 });
 
+const clauses = [{ id: "no-pets", title: "No pets", body: "The Tenant shall not keep any animal." }, { id: "generator", title: "Generator\nrules", body: "Caution of {{caution_amount}} applies." }];
+ok("with no clauses ticked the text is exactly the template", () => assert.equal(a.withClauses("Body text.", []), "Body text."));
+ok("ticked clauses go after the numbered clauses, lettered, under one heading", () => {
+  const t = a.withClauses("# 1. ONE\n\nFirst.\n\n", clauses);
+  assert.match(t, /^# 1\. ONE\n\nFirst\.\n\n# ADDITIONAL TERMS AGREED BY BOTH PARTIES\n\n# A\. No pets\n\nThe Tenant shall not keep any animal\./);
+  assert.match(t, /# B\. Generator rules\n\nCaution of \{\{caution_amount\}\} applies\.$/);
+  const blocks = a.parseBlocks(t);
+  assert.deepEqual(blocks.filter((b) => b.kind === "heading").map((b) => b.text), ["1. ONE", "ADDITIONAL TERMS AGREED BY BOTH PARTIES", "A. No pets", "B. Generator rules"]);
+});
+ok("a detail used inside a clause is asked for and filled like any other", () => {
+  const t = a.withClauses("Made {{agreement_date}}.", clauses);
+  assert.ok(a.placeholdersIn(t).includes("caution_amount"));
+  const f = a.fillTemplate(t, { agreement_date: "1 January 2027" });
+  assert.deepEqual(f.missing, ["caution_amount"]);
+  assert.match(a.fillTemplate(t, { agreement_date: "1 January 2027", caution_amount: "₦50,000" }).text, /Caution of ₦50,000 applies\./);
+});
+ok("a clause id is made from its title and is never one already taken", () => {
+  assert.equal(a.clauseId("No pets!", []), "no-pets");
+  assert.equal(a.clauseId("No pets!", ["no-pets"]), "no-pets-2");
+  assert.equal(a.clauseId("  ", []), "clause");
+  assert.match(a.clauseId("A very long title that goes on and on and on for ever", []), /^[a-z0-9-]{2,30}$/);
+  assert.match(a.clauseId("###", ["clause"]), /^[a-z0-9][a-z0-9-]{1,29}$/);
+});
+ok("clauses are lettered A, B, C", () => assert.deepEqual([0, 1, 2].map(a.clauseLetter), ["A", "B", "C"]));
 console.log(`\nALL ${n} AGREEMENT CHECKS PASSED`);

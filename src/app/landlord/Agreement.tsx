@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Icon } from "../../components/Icons";
 import { useAccess } from "../Access";
-import { MANUAL_FIELDS, MANUAL_LABEL, agreementValues, blockingProblem, buildAgreementPdf, fillTemplate, parseBlocks, placeholdersIn } from "../lib/agreement";
+import { MANUAL_FIELDS, MANUAL_LABEL, agreementValues, blockingProblem, buildAgreementPdf, fillTemplate, parseBlocks, placeholdersIn, withClauses, type OptionalClause } from "../lib/agreement";
 import { saveFile } from "../lib/download";
 import { friendlyError } from "../lib/errors";
 import { formatDate } from "../lib/format";
@@ -11,7 +11,7 @@ import { SAVED_COLUMNS, saveFailure, savedPdf, type SavedAgreement } from "../li
 import { supabase } from "../supabase";
 
 interface Lease { id: string; owner_id: string; tenant_id: string; unit_id: string; property_id: string; start_date: string; end_date: string; rent_kobo: number; rent_cycle: string; caution_kobo: number }
-interface Template { state: string; version: number; title: string; body: string; lawyer_reviewed_at: string }
+interface Template { state: string; version: number; title: string; body: string; lawyer_reviewed_at: string; optional_clauses: OptionalClause[] }
 interface Data {
   lease: Lease; tenant: { full_name: string; phone: string | null }; unit: string;
   property: { name: string; address: string; state: string }; landlordName: string; template: Template | null;
@@ -26,6 +26,7 @@ export function Agreement() {
   const [manual, setManual] = useState<Partial<Record<(typeof MANUAL_FIELDS)[number], string>>>({});
   const [note, setNote] = useState("");
   const [saved, setSaved] = useState<SavedAgreement[]>([]);
+  const [chosen, setChosen] = useState<string[]>([]);       // ids of the optional clauses ticked
   const today = useMemo(() => todayIso(), []);
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export function Agreement() {
       const tenant = t.data as { full_name: string; phone: string | null } | null;
       if (!property || !tenant) return live && setError("We couldn’t load the details for this lease.");
       // Only lawyer-reviewed templates are visible to the app at all; take the newest for this state.
-      const tpl = await supabase.from("agreement_templates").select("state, version, title, body, lawyer_reviewed_at").eq("state", property.state).order("version", { ascending: false }).limit(1);
+      const tpl = await supabase.from("agreement_templates").select("state, version, title, body, lawyer_reviewed_at, optional_clauses").eq("state", property.state).order("version", { ascending: false }).limit(1);
       if (tpl.error) return live && setError(friendlyError(tpl.error));
       if (!live) return;
       setData({
@@ -64,6 +65,8 @@ export function Agreement() {
   }, [leaseId]);
 
   const tpl = data?.template ?? null;
+  const offered = tpl?.optional_clauses ?? [];
+  const picked = useMemo(() => offered.filter((c) => chosen.includes(c.id)), [offered, chosen]);     // in the template's order
   const filled = useMemo(() => {
     if (!data || !tpl) return null;
     const values = agreementValues({
@@ -72,8 +75,8 @@ export function Agreement() {
       rentKobo: data.lease.rent_kobo, rentCycle: data.lease.rent_cycle, startDate: data.lease.start_date, endDate: data.lease.end_date,
       cautionKobo: data.lease.caution_kobo, manual,
     });
-    return fillTemplate(tpl.body, values);
-  }, [data, tpl, manual, today]);
+    return fillTemplate(withClauses(tpl.body, picked), values);
+  }, [data, tpl, manual, today, picked]);
 
   if (error) return <section className="page narrow"><p><Link to="/app/people">← People</Link></p><p className="msg" role="alert">{error}</p></section>;
   if (!data) return <section className="page narrow"><p className="muted">Loading…</p></section>;
@@ -81,7 +84,7 @@ export function Agreement() {
     return <section className="page narrow"><p><Link to="/app/people">← People</Link></p><p>You don’t have permission to make agreements for this property.</p></section>;
   }
 
-  const asked = tpl ? placeholdersIn(tpl.body).filter((n): n is (typeof MANUAL_FIELDS)[number] => (MANUAL_FIELDS as readonly string[]).includes(n)) : [];
+  const asked = tpl ? placeholdersIn(withClauses(tpl.body, picked)).filter((n): n is (typeof MANUAL_FIELDS)[number] => (MANUAL_FIELDS as readonly string[]).includes(n)) : [];
   const problem = filled ? blockingProblem(filled) : null;
 
   async function download() {
@@ -98,7 +101,7 @@ export function Agreement() {
       rentKobo: data.lease.rent_kobo, rentCycle: data.lease.rent_cycle, startDate: data.lease.start_date, endDate: data.lease.end_date,
       cautionKobo: data.lease.caution_kobo, manual,
     });
-    const { error: failure } = await supabase.rpc("save_lease_agreement", { p_lease: data.lease.id, p_values: values });
+    const { error: failure } = await supabase.rpc("save_lease_agreement", { p_lease: data.lease.id, p_values: values, p_clause_ids: picked.map((c) => c.id) });
     if (failure) setNote(`PDF saved to your downloads. ${saveFailure(failure.message)}`);
     else {
       setNote("PDF saved to your downloads, and a copy is kept below. Print it, read it through together, and sign it with a witness each.");
@@ -121,6 +124,19 @@ export function Agreement() {
       ) : (
         <>
           <p className="muted">Template for {tpl.state}, version {tpl.version}, reviewed by a lawyer on {formatDate(tpl.lawyer_reviewed_at.slice(0, 10))}. The details below come from your records.</p>
+
+          {offered.length > 0 && (
+            <div className="card">
+              <h2>Optional clauses</h2>
+              <p className="muted">Tick any you and your tenant have agreed. They are added to the agreement as “Additional terms”.</p>
+              {offered.map((c) => (
+                <label key={c.id} className="check">
+                  <input type="checkbox" checked={chosen.includes(c.id)} onChange={(e) => setChosen((cur) => (e.target.checked ? [...cur, c.id] : cur.filter((x) => x !== c.id)))} />
+                  <span><strong>{c.title}</strong><br /><span className="muted">{c.body}</span></span>
+                </label>
+              ))}
+            </div>
+          )}
 
           {asked.length > 0 && (
             <div className="card">
@@ -152,7 +168,7 @@ export function Agreement() {
               {saved.map((a) => (
                 <div key={a.id} className="rowcard plain">
                   <span className="sic blue"><Icon name="file" size={20} /></span>
-                  <span className="who2"><strong>Version {a.version}</strong><small>Saved {formatDate(a.created_at.slice(0, 10))} · template version {a.template_version}</small></span>
+                  <span className="who2"><strong>Version {a.version}</strong><small>Saved {formatDate(a.created_at.slice(0, 10))} · template version {a.template_version}{(a.included_clauses?.length ?? 0) > 0 ? ` · ${a.included_clauses?.length} optional clause${a.included_clauses?.length === 1 ? "" : "s"}` : ""}</small></span>
                   <button className="bt" type="button" onClick={() => saveFile(savedPdf(a), `Tenancy agreement - ${data.tenant.full_name} - v${a.version}.pdf`, "application/pdf")}>Download</button>
                 </div>
               ))}

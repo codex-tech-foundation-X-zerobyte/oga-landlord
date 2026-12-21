@@ -1,3 +1,4 @@
+import { AdminClauses } from "./AdminClauses";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { fillTemplate, parseBlocks, templateProblems } from "../app/lib/agreement";
 import { supabase } from "./client";
@@ -180,6 +181,8 @@ function StateEditor({ state, versions, onBack, onChanged }: { state: string; ve
             agreement_date, landlord_name, landlord_address, tenant_name, tenant_address, tenant_phone, property_name, property_address, unit_label, state,
             annual_rent, annual_rent_words, payment_frequency, start_date, end_date, caution_amount, caution_amount_words.
           </p>
+
+          {row && <AdminClauses state={state} version={version} initial={row.optional_clauses ?? []} editable={isDraft} onSaved={async () => { await loadRow(version); await onChanged(); say("Clauses saved."); }} />}
 
           <ul className="adm-checks">
             <li className={problems.notes === 0 ? "ok" : "no"}>{problems.notes === 0 ? "No reviewer notes left" : `${problems.notes} reviewer note${problems.notes === 1 ? "" : "s"} still in the text (anything starting [LAWYER or [TODO)`}</li>

@@ -78,6 +78,7 @@ export interface FeedbackRow {
 export interface TemplateRow {
   state: string; version: number; title: string; body: string;
   lawyer_reviewed_at: string | null; reviewed_by: string | null; withdrawn_at: string | null; withdrawn_reason: string | null;
+  optional_clauses?: { id: string; title: string; body: string }[];
 }
 
 export interface ActionRow { id: number; action: string; target: string; detail: Record<string, unknown>; created_at: string }
@@ -92,6 +93,14 @@ const KNOWN: Record<string, string> = {
   beta_must_stay_active: "The beta plan is where every new landlord starts, so it can’t be switched off.",
   template_unknown: "That template doesn’t exist.",
   template_is_final: "A published or withdrawn template can’t be changed. Start a new version instead.",
+  clauses_invalid: "The clauses are not in the right shape. Each needs a title and text; there can be at most twelve.",
+  clause_id_invalid: "A clause has a bad id. Remove it and add it again.",
+  clause_id_repeated: "Two clauses have the same id. Remove one and add it again.",
+  clause_title_invalid: "Every clause needs a title of 3 to 120 letters.",
+  clause_body_invalid: "Every clause needs text of at least 20 characters (4,000 at most), and can’t start a line with “#”.",
+  clause_has_notes: "A clause still has a reviewer’s note in it (something starting [LAWYER or [TODO). Remove it first.",
+  clause_unknown_details: "A clause uses a {{detail}} the app does not know.",
+  template_clause_invalid: "The optional clauses are not ready to publish. Open each one and check it.",
   template_title_invalid: "The title must be between 1 and 120 characters.",
   template_body_invalid: "The agreement text is missing or too long (60,000 characters at most).",
   template_has_notes: "There are still reviewer notes such as [LAWYER ...] in the text. Replace each one with the final wording.",

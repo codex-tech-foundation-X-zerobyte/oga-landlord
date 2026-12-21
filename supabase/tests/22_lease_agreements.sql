@@ -78,7 +78,7 @@ begin
   id3 := test.val(AG, format($f$select public.save_lease_agreement(%L, %L::jsonb)$f$, LE1, vals || '{"tenant_address":"4 Agent Close, Yenagoa"}'))::uuid;
   perform test.is((select created_by from public.lease_agreements where id = id3), AG, 'an agent allowed to manage tenants can, and is recorded as the maker');
   perform test.is((select version from public.lease_agreements where id = id3), 3, 'as version 3');
-  perform test.is(has_function_privilege('anon', 'public.save_lease_agreement(uuid, jsonb)', 'execute'), false, 'a visitor cannot call it');
+  perform test.is(has_function_privilege('anon', 'public.save_lease_agreement(uuid, jsonb, text[])', 'execute'), false, 'a visitor cannot call it');
 
   -- ===== who can read =====
   perform test.is(test.q(OW, 'select * from public.lease_agreements'), 3::bigint, 'the landlord sees every version');
