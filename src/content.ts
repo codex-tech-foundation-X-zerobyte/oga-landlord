@@ -35,7 +35,7 @@ export const FAQ = [
   { q: "Can my agent or caretaker use it?", a: "Yes. Agents create their own free account and connect with your Connect ID. You choose which properties they see and what they can do, such as recording payments, and you can pause or remove them any time." },
   { q: "Is my data private?", a: "Each landlord only ever sees their own properties, tenants and payments. The database itself enforces this, not just the app." },
   { q: "How much does it cost?", a: "It’s free right now: every new account starts on the Beta plan. Paid plans can be bought for a month or a year through Paystack when they open, and nothing renews by itself." },
-  { q: "When does it open?", a: "It’s open. Create a free account and add your first property in a couple of minutes." },
+  { q: "When does it open?", a: "Oga Landlord is in beta now and launches on 8 March 2027. You can create a free beta account today and add your first property in a couple of minutes." },
 ] as const;
 
 export const STATES = ["Enugu", "Lagos", "FCT Abuja", "Anambra", "Rivers"] as const;

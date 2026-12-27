@@ -4,6 +4,7 @@ import { LogoMark } from "../components/Logo";
 import { Footer } from "../components/Sections";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { DOCS, UPDATED, type Block, type Doc } from "./content";
+import { Seo } from "../seo";
 
 function Blocks({ blocks }: { blocks: Block[] }) {
   return (
@@ -18,12 +19,15 @@ function Blocks({ blocks }: { blocks: Block[] }) {
 /** One of the four legal pages. They share this layout. */
 export function Legal({ slug }: { slug: Doc["slug"] }) {
   const doc = DOCS[slug];
-  useEffect(() => {
-    document.title = `${doc.title} · Oga Landlord`;
-    window.scrollTo(0, 0);
-  }, [doc.title]);
+  useEffect(() => { window.scrollTo(0, 0); }, [doc.title]);
   return (
     <div className="legal">
+      <Seo
+        title={`${doc.title} | Oga Landlord`}
+        description={`${doc.title} for Oga Landlord, rent tracking for Nigerian landlords by Sephry Tech. In beta now, launching 8 March 2027.`}
+        path={`/${doc.slug}`}
+        breadcrumb={doc.title}
+      />
       <header className="lg-top">
         <div className="wrap">
           <Link className="logo" to="/"><LogoMark size={36} /> Oga Landlord</Link>

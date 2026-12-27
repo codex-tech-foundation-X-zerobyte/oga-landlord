@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /admin
+Disallow: /login
+Disallow: /signup
+Disallow: /join
+Disallow: /forgot
+Disallow: /reset
+
+Sitemap: https://oga-landlord-kremz.vercel.app/sitemap.xml

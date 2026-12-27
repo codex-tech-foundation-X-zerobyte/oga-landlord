@@ -1,32 +1,24 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { Icon } from "./components/Icons";
-import { LogoMark } from "./components/Logo";
 import { PageTransitions } from "./components/PageTransitions";
 import { Legal } from "./legal/Legal";
-import { ThemeToggle } from "./components/ThemeToggle";
 import { Stage } from "./components/Stage";
 import { Details, Faq, Footer, HowItWorks, Marquee, Pricing, Privacy, Views } from "./components/Sections";
 import { useReveal } from "./hooks/useReveal";
+import { LAUNCH_DATE, Seo } from "./seo";
+import { AboutPage, FeaturesPage, PricingPage, SiteHeader, SupportPage } from "./components/PublicPages";
 
 function Landing() {
   useReveal();
   return (
     <>
-      <header className="top">
-        <div className="wrap bar">
-          <a className="logo" href="#top"><LogoMark size={40} />Oga Landlord</a>
-          <nav aria-label="Main">
-            <a href="#how">How it works</a>
-            <a href="#details">Details</a>
-            <a href="#pricing">Pricing</a>
-            <a href="#faq">FAQ</a>
-            <Link className="login" to="/login">Log in</Link>
-            <ThemeToggle />
-            <Link className="bt dark" to="/signup">Get started</Link>
-          </nav>
-        </div>
-      </header>
+      <Seo
+        title="Oga Landlord | Rent Tracking for Nigerian Landlords"
+        description="Oga Landlord helps Nigerian landlords track rent, send friendly reminders and keep tenancy records in order. In beta now, launching 8 March 2027."
+        path="/"
+      />
+      <SiteHeader />
       <main id="top">
         <section className="hero">
           <div className="wrap herogrid">
@@ -46,7 +38,7 @@ function Landing() {
                 <li><Icon name="check" size={16} />Works on any phone</li>
                 <li><Icon name="check" size={16} />Reminders ready for WhatsApp</li>
               </ul>
-              <p className="meta"><i />Made in Enugu, Nigeria</p>
+              <p className="meta"><i />Made in Enugu, Nigeria · Launching {LAUNCH_DATE}</p>
             </div>
             <Stage />
           </div>
@@ -87,6 +79,10 @@ export function App() {
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Landing />} />
+          <Route path="/features" element={<FeaturesPage />} />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/support" element={<SupportPage />} />
           <Route path="/privacy" element={<Legal slug="privacy" />} />
           <Route path="/terms" element={<Legal slug="terms" />} />
           <Route path="/cookies" element={<Legal slug="cookies" />} />

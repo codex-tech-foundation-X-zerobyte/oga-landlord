@@ -187,8 +187,8 @@ export function Footer() {
     <footer className="foot">
       <div className="wrap fgrid">
         <div><LogoCrest size={132} className="footcrest" /><p>Calm, respectful rent management for Nigerian landlords. Made in Enugu.</p></div>
-        <div><b>Product</b><a href="/#how">How it works</a><a href="/#details">Details</a><a href="/#pricing">Pricing</a></div>
-        <div><b>Account</b><Link to="/signup">Create account</Link><Link to="/login">Log in</Link><a href="/#faq">FAQ</a><Link to="/privacy">Privacy policy</Link></div>
+        <div><b>Product</b><Link to="/features">Features</Link><Link to="/pricing">Pricing</Link><Link to="/about">About</Link><Link to="/support">Support</Link></div>
+        <div><b>Account</b><Link to="/signup">Create account</Link><Link to="/login">Log in</Link><Link to="/support">FAQ &amp; support</Link><Link to="/privacy">Privacy policy</Link></div>
         <div>
           <b>Follow Sephry Tech</b>
           <a href={LINKS.x} target="_blank" rel="noopener noreferrer">X (Twitter)</a>
