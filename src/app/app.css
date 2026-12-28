@@ -511,3 +511,46 @@ details.msec[open] > summary { margin-bottom: 8px; }
 
 /* A plan card says what changing to it would cost (upgrade credit, renewal, a cheaper plan later) */
 .planchange { margin: 0 0 10px; font-size: .9rem; }
+
+/* Sign in with Dex (additional sign-in beside email/password) */
+.dex-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0 10px;
+  font-size: 13px;
+  opacity: 0.75;
+}
+.dex-divider::before,
+.dex-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.3;
+}
+.dex-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #111;
+  background: #111;
+  color: #fff;
+  font-weight: 600;
+}
+.dex-button:disabled { opacity: 0.65; }
+.dex-button .dex-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: #fff;
+  color: #111;
+  font-weight: 800;
+  line-height: 1;
+}

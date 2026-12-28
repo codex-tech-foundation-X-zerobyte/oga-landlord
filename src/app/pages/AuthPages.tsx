@@ -7,6 +7,7 @@ import { useAuth } from "../AuthProvider";
 import { authError, friendlyError } from "../lib/errors";
 import { cleanCode, codeFromHash, groupCode, looksLikeCode } from "../lib/tenantPortal";
 import { supabase } from "../supabase";
+import { DexSignInButton } from "../DexSignIn";
 
 function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -72,6 +73,7 @@ export function Login() {
         <button className="bt dark" type="submit" disabled={busy}>{busy ? "Signing in…" : "Log in"}</button>
         <p className="msg" role="status">{msg}</p>
       </form>
+      <DexSignInButton returnPath="/app" />
       <p className="alt"><Link to="/forgot">Forgot your password?</Link></p>
     </AuthLayout>
   );

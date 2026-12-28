@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./AuthProvider";
 import { Shell, type NavItem } from "./Shell";
 import { ClaimInvite, Forgot, Join, Login, Reset, Signup } from "./pages/AuthPages";
+import { DexCallback } from "./DexSignIn";
 import { Settings } from "./pages/Settings";
 import { Home } from "./landlord/Home";
 import { Agreement } from "./landlord/Agreement";
@@ -120,6 +121,7 @@ export default function AppRoutes() {
     <AuthProvider>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/auth/callback" element={<DexCallback />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/join" element={<Join />} />
         <Route path="/forgot" element={<Forgot />} />
