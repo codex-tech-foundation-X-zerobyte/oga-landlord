@@ -88,15 +88,20 @@ export default async function handler(req, res) {
     if (CONSOLE_API_KEY) {
       // Console chart event; user_ref is the pairwise Dex subject for this
       // app only — no email, no DOB, nothing cross-app.
-      fetch(CONSOLE_EVENTS_URL, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${CONSOLE_API_KEY}` },
-        body: JSON.stringify({
-          event: 'user.signed_in',
-          user_ref: identity.sub,
-          metadata: { method: 'dex', email_verified: true },
-        }),
-      }).catch(() => {});
+      // Awaited (best-effort): a fire-and-forget fetch is killed when the
+      // serverless function returns, so the event never reached the console.
+      try {
+        await fetch(CONSOLE_EVENTS_URL, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${CONSOLE_API_KEY}` },
+          body: JSON.stringify({
+            event: 'user.signed_in',
+            user_ref: identity.sub,
+            metadata: { method: 'dex', email_verified: true },
+          }),
+          signal: AbortSignal.timeout(5000),
+        });
+      } catch { /* charts must never break sign-in */ }
     }
     return send(res, 200, { id_token: tokens.id_token });
   } catch (err) {
