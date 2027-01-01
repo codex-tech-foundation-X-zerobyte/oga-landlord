@@ -2,6 +2,59 @@
 
 *Written 16 November 2026, last updated December 2026 after the go-live runbook and the live smoke check, on top of the crest logo, the flat brown look, photos and videos of the houses, superadmin and the Home billing notice. Read this first in a new session, then run the checks in section 9.*
 
+## Calm Ledger redesign + messaging + Ads — LIVE 1 Jan 2027 (evening)
+
+Samuel approved the Calm Ledger preview and it is built and deployed.
+Commits: a873f789 (redesign/messaging/Ads/update prompt), ea70c51d
+(build-time icon generation), then six small commits removing corrupt
+icon uploads. Migration **0035_messaging_and_ads** applied live and
+recorded in supabase_migrations; harness 33/33 test files pass.
+
+- Design: single token source `src/tokens.css`, override layer
+  `src/calm.css` (loaded last; app/admin rules carry boosted
+  specificity because lazy-chunk CSS otherwise wins). Warm paper,
+  deep indigo, restrained brass, Plex Serif/Sans, light all-light,
+  dark all-dark, no orbs/gradients/gloss, amounts ₦450,000.
+- Landing: richer home, Features/Pricing/How-it-works (new route),
+  yearly 11x toggle, © 2027, honest pricing copy. OG/canonical still
+  on the vercel.app URL — domain still unpicked, ogalandlord.com.ng
+  belongs to another company. Do not point tags there.
+- App: fixed grouped sidebar (desktop), bottom tabs + More (phone),
+  content scrolls independently, no sideways drag. New landlord
+  pages Units/Leases/Receipts/Agreements/Reports/Help; tenant
+  My tenancy + Receipts; amount shown once on tenant home.
+- Messaging: conversations/messages tables, RPC-only sending,
+  relationship-checked (landlord-tenant, landlord-agent,
+  agent-tenant on covered property), participants-only RLS, admins
+  cannot read chats, unread badge, 15-30s polling. No email/WhatsApp
+  notifications yet.
+- Ads: ads table, submit-for-approval (no payment, no invented
+  pricing), admin Ads section (approve 30 days/reject/take down/post
+  house ad). No sample ads seeded — empty until Samuel posts real
+  ones. Same pattern to be reused in Zerøbyte and other apps later.
+- Icons: versioned v2 filenames, theme-color #25215e, manifest with
+  maskable icon. **Binary PNGs cannot be pushed through the GitHub
+  MCP contents API** (base64 and latin-1 both corrupt), so
+  `scripts/make-icons.mjs` draws them into public/ before every
+  build; do not commit the PNGs. Home-screen icon refresh after
+  update depends on the phone OS/browser.
+- PWA update prompt: `public/sw.js` (no skipWaiting on install,
+  SKIP_WAITING message activates, caches only hashed assets/images/
+  fonts) + `src/components/UpdatePrompt.tsx` ("Update now" /
+  "Remind me later", 24h snooze). sw.js and manifest served
+  no-cache via vercel.json.
+- Verified live: smoke-live 183 passed; tokenless login still
+  rejected (captcha_failed); icons serve as valid PNG; Calm tokens,
+  Messages/Ads/admin-ads code and update prompt in live bundle;
+  screenshot review at 390/1280 light+dark (landing, app, messages,
+  ads, properties, reports, admin overview, login). check-share
+  still fails (held, pre-existing). Samuel's phone check still owed:
+  login, sidebar, messages, ads, update prompt, home-screen icon.
+- Unchanged: tenant-pays Paystack fee, Turnstile on all auth forms,
+  "Sign in with Dex", yearly 11x, beta switch, verified-payout +
+  password re-auth, monitor reporting (0034 untouched). Paystack
+  still TEST mode.
+
 ## 0. Start of the next session (do these in order)
 1. Read this file, unzip, run the checks in section 9 (all should pass; `npm audit` shows 5 accepted build-time findings, see section 5).
 2. **Ask the founder these two things before building:**
