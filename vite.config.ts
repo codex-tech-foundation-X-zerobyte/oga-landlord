@@ -9,13 +9,13 @@ const csp = (): Plugin => ({
   transformIndexHtml(html) {
     const policy = [
       "default-src 'self'",
-      "script-src 'self'",
+      "script-src 'self' https://challenges.cloudflare.com",
       "style-src 'self'",
       "font-src 'self'",
       "img-src 'self' data: blob: https://*.supabase.co",
       "media-src 'self' blob: https://*.supabase.co",
-      "connect-src 'self' https://*.supabase.co",
-      "frame-src 'none'",
+      "connect-src 'self' https://*.supabase.co https://adith-id.onrender.com https://challenges.cloudflare.com",
+      "frame-src https://challenges.cloudflare.com",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

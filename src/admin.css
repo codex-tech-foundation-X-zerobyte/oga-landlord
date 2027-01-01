@@ -775,3 +775,7 @@ html.theming .adm-shell *, html.theming .adm-shell { transition: background-colo
 }
 .adm-shell .ol-hc-payouts { display: grid; gap: 8px; }
 .adm-shell .ol-hc-payout { display: grid; gap: 4px; justify-items: start; padding: 10px 0; border-top: 1px solid var(--ol-line); overflow-wrap: anywhere; }
+
+/* Turnstile security check on admin sign-in */
+.turnstile { min-height: 0; margin: 2px 0; }
+.turnstile:empty { display: none; }

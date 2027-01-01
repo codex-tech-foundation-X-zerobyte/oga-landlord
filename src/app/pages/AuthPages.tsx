@@ -8,6 +8,7 @@ import { authError, friendlyError } from "../lib/errors";
 import { cleanCode, codeFromHash, groupCode, looksLikeCode } from "../lib/tenantPortal";
 import { supabase } from "../supabase";
 import { DexSignInButton } from "../DexSignIn";
+import { Turnstile } from "../../components/Turnstile";
 
 function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -51,6 +52,8 @@ export function Login() {
   useRedirectIfSignedIn();
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -60,9 +63,10 @@ export function Login() {
     const { error } = await supabase.auth.signInWithPassword({
       email: String(f.get("email") ?? "").trim(),
       password: String(f.get("password") ?? ""),
+      options: { captchaToken: captcha },
     });
     setBusy(false);
-    if (error) setMsg(authError(error));
+    if (error) { setCaptchaReset((k) => k + 1); setMsg(authError(error)); }
   }
 
   return (
@@ -70,7 +74,8 @@ export function Login() {
       <form onSubmit={onSubmit}>
         <label>Email<input name="email" type="email" autoComplete="username" required /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-        <button className="bt dark" type="submit" disabled={busy}>{busy ? "Signing in…" : "Log in"}</button>
+        <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
+        <button className="bt dark" type="submit" disabled={busy || !captcha}>{busy ? "Signing in…" : "Log in"}</button>
         <p className="msg" role="status">{msg}</p>
       </form>
       <DexSignInButton returnPath="/app" />
@@ -83,6 +88,8 @@ function CheckEmail({ email, onWrongAddress }: { email: string; onWrongAddress: 
   const [wait, setWait] = useState(60);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -93,8 +100,9 @@ function CheckEmail({ email, onWrongAddress }: { email: string; onWrongAddress: 
   async function resend() {
     setBusy(true);
     setNote("");
-    const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${window.location.origin}/login` } });
+    const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${window.location.origin}/login`, captchaToken: captcha } });
     setBusy(false);
+    setCaptchaReset((k) => k + 1);
     if (error) return setNote(authError(error));
     setNote("Sent again. It can take a minute to arrive.");
     setWait(60);
@@ -109,8 +117,9 @@ function CheckEmail({ email, onWrongAddress }: { email: string; onWrongAddress: 
         <li>If you already have an account with this email, <Link to="/login">log in</Link> or <Link to="/forgot">reset your password</Link> instead. No new email is sent in that case.</li>
       </ul>
       {note && <p className="msg ok" role="status">{note}</p>}
+      <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
       <div className="row">
-        <button className="bt dark" type="button" onClick={() => void resend()} disabled={busy || wait > 0}>
+        <button className="bt dark" type="button" onClick={() => void resend()} disabled={busy || wait > 0 || !captcha}>
           {wait > 0 ? `Send again in ${wait}s` : busy ? "Sending…" : "Send the email again"}
         </button>
         <button className="bt" type="button" onClick={onWrongAddress}>Use a different email</button>
@@ -124,6 +133,8 @@ export function Signup() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [captcha, setCaptcha] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -143,10 +154,10 @@ export function Signup() {
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { role, full_name: name }, emailRedirectTo: `${window.location.origin}/login` },
+      options: { data: { role, full_name: name }, emailRedirectTo: `${window.location.origin}/login`, captchaToken: captcha },
     });
     setBusy(false);
-    if (error) return setMsg(authError(error));
+    if (error) { setCaptchaReset((k) => k + 1); return setMsg(authError(error)); }
     setSentTo(email);
   }
 
@@ -164,7 +175,8 @@ export function Signup() {
         <label>Password<input name="password" type="password" autoComplete="new-password" minLength={10} required /></label>
         <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required /></label>
         <label className="radio"><input type="checkbox" name="agree" /> <span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">terms</a> and the <a href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</span></label>
-        <button className="bt dark" type="submit" disabled={busy}>{busy ? "Creating…" : "Create account"}</button>
+        <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
+        <button className="bt dark" type="submit" disabled={busy || !captcha}>{busy ? "Creating…" : "Create account"}</button>
         <p className="msg" role="status">{msg}</p>
       </form>
     </AuthLayout>
@@ -185,6 +197,8 @@ export function Join() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [captcha, setCaptcha] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
   const [code] = useState(() => {
     const fromLink = codeFromHash(window.location.hash);
     if (fromLink) {
@@ -215,10 +229,10 @@ export function Join() {
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { full_name: name }, emailRedirectTo: `${window.location.origin}/login` },
+      options: { data: { full_name: name }, emailRedirectTo: `${window.location.origin}/login`, captchaToken: captcha },
     });
     setBusy(false);
-    if (error) return setMsg(authError(error));
+    if (error) { setCaptchaReset((k) => k + 1); return setMsg(authError(error)); }
     setSentTo(email);
   }
 
@@ -233,7 +247,8 @@ export function Join() {
         <label>Password<input name="password" type="password" autoComplete="new-password" minLength={10} required /></label>
         <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required /></label>
         <label className="radio"><input type="checkbox" name="agree" /> <span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">terms</a> and the <a href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</span></label>
-        <button className="bt dark" type="submit" disabled={busy}>{busy ? "Creating…" : "Create my login"}</button>
+        <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
+        <button className="bt dark" type="submit" disabled={busy || !captcha}>{busy ? "Creating…" : "Create my login"}</button>
         <p className="msg" role="status">{msg}</p>
       </form>
     </AuthLayout>
@@ -280,12 +295,13 @@ export function ClaimInvite() {
 export function Forgot() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState("");
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const email = String(new FormData(e.currentTarget).get("email") ?? "").trim();
     setBusy(true);
-    await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset` });
+    await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset`, captchaToken: captcha });
     setBusy(false);
     setSent(true); // same message whether or not the email exists
   }
@@ -302,7 +318,8 @@ export function Forgot() {
     <AuthLayout title="Reset your password" footer={<Link to="/login">Back to log in</Link>}>
       <form onSubmit={onSubmit}>
         <label>Email<input name="email" type="email" autoComplete="username" required /></label>
-        <button className="bt dark" type="submit" disabled={busy}>Send reset link</button>
+        <Turnstile onToken={setCaptcha} />
+        <button className="bt dark" type="submit" disabled={busy || !captcha}>Send reset link</button>
       </form>
     </AuthLayout>
   );

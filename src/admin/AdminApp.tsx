@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { Icon } from "../components/Icons";
 import { LogoMark } from "../components/Logo";
+import { Turnstile } from "../components/Turnstile";
 import { currentTheme, setTheme } from "../theme";
 import { AdminCommandPalette } from "./AdminCommandPalette";
 import { supabase } from "./client";
@@ -111,6 +112,8 @@ export default function AdminApp() {
 function SignIn({ onDone }: { onDone: () => void }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState("");
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -120,9 +123,10 @@ function SignIn({ onDone }: { onDone: () => void }) {
     const { error } = await supabase.auth.signInWithPassword({
       email: String(f.get("email") ?? "").trim(),
       password: String(f.get("password") ?? ""),
+      options: { captchaToken: captcha },
     });
     setBusy(false);
-    if (error) return setMsg("Sign-in failed. Check your details and try again.");
+    if (error) { setCaptchaReset((k) => k + 1); return setMsg("Sign-in failed. Check your details and try again."); }
     onDone();
   }
 
@@ -133,7 +137,8 @@ function SignIn({ onDone }: { onDone: () => void }) {
       <p className="muted">For administrators only. Landlords, agents and tenants sign in on the main log in page.</p>
       <label>Email<input name="email" type="email" autoComplete="username" required /></label>
       <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-      <button className="bt dark" type="submit" disabled={busy}>Sign in</button>
+      <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
+      <button className="bt dark" type="submit" disabled={busy || !captcha}>Sign in</button>
       <p role="status">{msg}</p>
     </form>
   );
