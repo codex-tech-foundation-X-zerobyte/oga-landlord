@@ -8,8 +8,6 @@ export const NAV = [
   { name: "Features", path: "/features" },
   { name: "How it works", path: "/how-it-works" },
   { name: "Pricing", path: "/pricing" },
-  { name: "About", path: "/about" },
-  { name: "Support", path: "/support" },
 ] as const;
 
 function setMeta(selector: string, value: string) {

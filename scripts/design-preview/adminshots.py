@@ -371,15 +371,15 @@ def run(pw, width):
             print("   widest elements:", pg.evaluate("""() => [...document.querySelectorAll('body *')].map(e => [e.tagName + '.' + String(e.className).slice(0, 40), Math.round(e.getBoundingClientRect().right)]).filter(x => x[1] > innerWidth + 1).slice(0, 5)"""))
 
     pg.goto("http://127.0.0.1:4175/admin", wait_until="networkidle"); pg.wait_for_timeout(800)
-    check("Today at a glance" in pg.inner_text("body"), w + "an admin with two-step sign-in lands on Overview")
+    check("Admin overview" in pg.inner_text("body"), w + "an admin with two-step sign-in lands on Overview")
     check(pg.locator(".ol-akpi").count() == 4, w + "overview: four KPI tiles")
     check("62" in pg.locator(".ol-kpi-grid").inner_text() and "Adaeze Court" not in pg.locator(".ol-kpi-grid").inner_text(), w + "overview: landlord count from the platform")
     shot("overview"); no_overflow("overview")
 
     # --- sidebar navigation + command palette (desktop widths; the sidebar is a drawer on mobile)
     if width > 600:
-        pg.locator(".ol-nav button", has_text="Revenue").click(); pg.wait_for_timeout(700)
-        check("/admin/revenue" in pg.url and "Plan payments" in pg.inner_text("body"), w + "sidebar: clicking Revenue opens it and updates the address")
+        pg.locator(".ol-nav button", has_text="Payments").click(); pg.wait_for_timeout(700)
+        check("/admin/revenue" in pg.url and "Plan payments" in pg.inner_text("body"), w + "sidebar: clicking Payments opens it and updates the address")
         pg.keyboard.press("Control+k"); pg.wait_for_timeout(400)
         check(pg.get_by_placeholder("Jump to a section…").is_visible(), w + "palette: Ctrl+K opens it")
         pg.keyboard.type("health"); pg.wait_for_timeout(300)

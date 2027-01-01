@@ -2,6 +2,27 @@
 
 *Written 16 November 2026, last updated December 2026 after the go-live runbook and the live smoke check, on top of the crest logo, the flat brown look, photos and videos of the houses, superadmin and the Home billing notice. Read this first in a new session, then run the checks in section 9.*
 
+## Calm Ledger exact-match rebuild — 1 Jan 2027 (night)
+
+Samuel caught that the evening build was a recolour/partial restructure
+over the old layout, not the approved preview. Rebuilt screen-for-screen
+against the preview (landing/pricing/how/features/login, dashboard,
+properties, messages, ads, admin overview/sidebar): hero panel with
+3 stat tiles + avatars, brass-underline highlight, exact nav, separated
+step cards with brass circled numerals, no pricing beta banner,
+ledger-ruled login panel, 3 white money cards + segmented progress,
+236px fixed sidebar indigo-soft active, needs-attention chips/Remind,
+6-month chart first screen, mobile bottom nav Home/Properties/Messages/
+Ads/More, property cards with 4-stat grid, full-height messages, ads
+categories + advertise panel, serif Admin overview with preview KPIs.
+Root cause removed: old lavender tokens/keyframes/orb gradients purged
+from every stylesheet, calm.css override layer retired (file emptied,
+imports removed), tokens.css single source loaded first. Built CSS
+greps clean of old hexes. Evidence: ~/workspace/oga-landlord-exact-match-2027-01-01/
+screenshots; diff list ~/workspace/oga-landlord-live-check-2027-01-01/DIFF.md.
+Ads DB still stores old category values; UI maps display labels
+(Repairs/Cleaning/Insurance) without a migration.
+
 ## Calm Ledger redesign + messaging + Ads — LIVE 1 Jan 2027 (evening)
 
 Samuel approved the Calm Ledger preview and it is built and deployed.

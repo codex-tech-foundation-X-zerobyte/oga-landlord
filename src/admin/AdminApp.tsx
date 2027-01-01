@@ -5,7 +5,7 @@ import { Turnstile } from "../components/Turnstile";
 import { currentTheme, setTheme } from "../theme";
 import { AdminCommandPalette } from "./AdminCommandPalette";
 import { supabase } from "./client";
-import { ADMIN_GROUPS, ADMIN_SECTIONS, OL_ADMIN_SIDEBAR_KEY, OL_ADMIN_START_KEY, OL_ADMIN_THEME_KEY, sectionById, sectionBySlug, type AdminSectionId } from "./sections";
+import { ADMIN_GROUPS, ADMIN_PINNED, ADMIN_SECTIONS, OL_ADMIN_SIDEBAR_KEY, OL_ADMIN_START_KEY, OL_ADMIN_THEME_KEY, sectionById, sectionBySlug, type AdminSectionDef, type AdminSectionId } from "./sections";
 
 type Role = "landlord" | "agent" | "tenant";
 interface Row {
@@ -203,9 +203,13 @@ function Mfa({ mode, onDone, onCancel }: { mode: "enroll" | "verify"; onDone: ()
   );
 }
 
-// ---------- New admin shell (Package 1) ----------
-// Sidebar shell modelled on the Zerøbyte admin console: grouped sections,
-// deep-linked addresses, ⌘K palette, theme toggle, badges, mobile tab bar.
+// ---------- Admin shell ----------
+// Samuel's approved Calm Ledger preview: 236px white sidebar with Overview /
+// Landlords / Payments / Plans / System at the top, every other admin
+// function grouped underneath, identity foot, serif page heading with no
+// breadcrumb or command bar (the ⌘K palette still opens by keyboard and from
+// the sidebar foot), and a phone top bar + Overview/Landlords/Payments/More
+// bottom nav. Deep-linked addresses, theme toggle and badges stay.
 // The sign-in / two-step / idle sign-out flow above is untouched.
 
 /** The saved choice, otherwise the device setting. Oga defaults to the device, not forced dark. */
@@ -226,7 +230,7 @@ function sectionIdFromPath(): AdminSectionId | null {
   return sectionBySlug(slug)?.id ?? null;
 }
 
-const QUICK_SECTIONS: AdminSectionId[] = ["overview", "analytics", "landlords", "revenue"];
+const QUICK_SECTIONS: AdminSectionId[] = ["overview", "landlords", "revenue"];
 
 function AdminShell({ onSignOut }: { onSignOut: () => void }) {
   const [section, setSection] = useState<AdminSectionId>(() => {
@@ -244,10 +248,11 @@ function AdminShell({ onSignOut }: { onSignOut: () => void }) {
   });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const [dark, setDark] = useState(initialDark);
   const [pastDue, setPastDue] = useState(0);
   const [openMaintenance, setOpenMaintenance] = useState(0);
+  const [payoutsWaiting, setPayoutsWaiting] = useState(0);
+  const [adminEmail, setAdminEmail] = useState("");
 
   const changeTheme = (e: MouseEvent<HTMLButtonElement>) => {
     const next = !dark;
@@ -261,14 +266,21 @@ function AdminShell({ onSignOut }: { onSignOut: () => void }) {
     }
   };
 
-  // Badges for the sidebar: past-due landlords and open maintenance requests.
-  // Quietly stays at zero until migration 0020 (Package 3) adds admin_overview().
+  // Badges for the sidebar, as previewed: past-due landlords on Landlords,
+  // payout accounts awaiting verification on Payments, open repairs on
+  // Maintenance. Quietly stays at zero if a count cannot be read.
   useEffect(() => {
     supabase.rpc("admin_overview").then(({ data }) => {
       const row = (Array.isArray(data) ? data[0] : data ?? {}) as Record<string, unknown>;
       if (typeof row.out_past_due === "number") setPastDue(row.out_past_due);
       if (typeof row.out_open_maintenance === "number") setOpenMaintenance(row.out_open_maintenance);
     });
+    supabase.rpc("admin_list_payout_accounts").then(({ data }) => {
+      if (Array.isArray(data)) {
+        setPayoutsWaiting(data.filter((row) => (row as { out_status?: unknown }).out_status === "waiting").length);
+      }
+    });
+    supabase.auth.getUser().then(({ data }) => setAdminEmail(data.user?.email ?? ""));
   }, []);
 
   useEffect(() => {
@@ -309,9 +321,38 @@ function AdminShell({ onSignOut }: { onSignOut: () => void }) {
     setMobileNavOpen(false);
   };
 
-  const badgeFor = (id: AdminSectionId) => (id === "revenue" ? pastDue : id === "maintenance" ? openMaintenance : 0);
+  const badgeFor = (id: AdminSectionId) =>
+    id === "landlords" ? pastDue : id === "revenue" ? payoutsWaiting : id === "maintenance" ? openMaintenance : 0;
   const def = sectionById(section);
   const SectionComponent = def.component;
+  const alertCount = pastDue + payoutsWaiting + openMaintenance;
+  const initials =
+    adminEmail
+      .split("@")[0]
+      .split(/[^a-zA-Z]+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join("") || "A";
+
+  const navItem = (item: AdminSectionDef) => {
+    const badge = badgeFor(item.id);
+    return (
+      <button
+        key={item.id}
+        type="button"
+        className={`ol-item${section === item.id ? " active" : ""}`}
+        onClick={() => selectSection(item.id)}
+        title={sidebarCollapsed ? item.label : undefined}
+        aria-label={item.label}
+        aria-current={section === item.id ? "page" : undefined}
+      >
+        <Icon name={item.icon} size={18} />
+        <span className="ol-name">{item.label}</span>
+        {badge > 0 && <b className="ol-badge">{badge > 9 ? "9+" : badge}</b>}
+      </button>
+    );
+  };
 
   return (
     <div className={`adm-shell${dark ? " ol-dark" : ""}${sidebarCollapsed ? " ol-collapsed" : ""}${mobileNavOpen ? " ol-mobile-nav-open" : ""}`}>
@@ -322,78 +363,33 @@ function AdminShell({ onSignOut }: { onSignOut: () => void }) {
             <LogoMark size={34} />
           </span>
           <span className="ol-brand-text">
-            <strong>Oga Landlord</strong>
-            <small>Admin console</small>
+            <strong>Admin</strong>
           </span>
           <button type="button" className="ol-collapse" onClick={toggleSidebar} aria-label={sidebarCollapsed ? "Expand admin sidebar" : "Collapse admin sidebar"}>
             {sidebarCollapsed ? <Icon name="next" size={16} /> : <Icon name="prev" size={16} />}
           </button>
         </div>
         <nav className="ol-nav" aria-label="Admin sections">
-          {ADMIN_GROUPS.map((group) => {
-            const closed = closedGroups.includes(group.label);
-            return (
-              <div className={`ol-group${closed ? " closed" : ""}`} key={group.label}>
-                <button
-                  type="button"
-                  className="ol-group-label"
-                  aria-expanded={!closed}
-                  onClick={() =>
-                    setClosedGroups((current) =>
-                      current.includes(group.label) ? current.filter((label) => label !== group.label) : [...current, group.label],
-                    )
-                  }
-                >
-                  <span>{group.label}</span>
-                  <Icon name="next" size={13} />
-                </button>
-                {!closed &&
-                  group.items.map((item) => {
-                    const badge = badgeFor(item.id);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`ol-item${section === item.id ? " active" : ""}`}
-                        onClick={() => selectSection(item.id)}
-                        title={sidebarCollapsed ? item.label : undefined}
-                        aria-label={item.label}
-                        aria-current={section === item.id ? "page" : undefined}
-                      >
-                        <Icon name={item.icon} size={18} />
-                        <span className="ol-name">{item.label}</span>
-                        {badge > 0 && <b className="ol-badge">{badge > 9 ? "9+" : badge}</b>}
-                      </button>
-                    );
-                  })}
-              </div>
-            );
-          })}
+          {ADMIN_PINNED.map(navItem)}
+          {ADMIN_GROUPS.map((group) => (
+            <div className="ol-group" key={group.label}>
+              <p className="ol-side-h">{group.label}</p>
+              {group.items.map(navItem)}
+            </div>
+          ))}
         </nav>
         <div className="ol-foot">
-          <a className="ol-foot-btn" href="/">
-            <Icon name="arrow" size={15} />
-            <span>Return to app</span>
-          </a>
-          <button type="button" className="ol-foot-btn" onClick={onSignOut}>
-            <Icon name="logout" size={15} />
-            <span>Sign out</span>
-          </button>
-          <p className="ol-note">Signed in as an admin. You sign out automatically after 15 minutes without activity.</p>
-        </div>
-      </aside>
-      <main className="ol-main">
-        <header className="ol-top">
-          <span className="ol-top-logo">
-            <LogoMark size={30} />
-          </span>
-          <h2 className="ol-top-title">{def.label}</h2>
-          <button type="button" className="ol-search" onClick={() => setPaletteOpen(true)} aria-label="Jump to a section or search">
-            <Icon name="search" size={16} />
-            <span>Jump to a section or search…</span>
-            <kbd>⌘K</kbd>
-          </button>
-          <div className="ol-top-right">
+          <div className="ol-identity">
+            <span className="ol-avatar" aria-hidden="true">
+              {initials}
+            </span>
+            <span className="ol-identity-text" title={adminEmail || undefined}>
+              <b>{adminEmail ? adminEmail.split("@")[0] : "Admin"}</b>
+              <small>Admin</small>
+            </span>
+            <button type="button" className="ol-icon-btn" onClick={() => setPaletteOpen(true)} aria-label="Jump to a section or search" title="Jump to a section (⌘K)">
+              <Icon name="search" size={16} />
+            </button>
             <button
               type="button"
               className="ol-icon-btn"
@@ -401,14 +397,46 @@ function AdminShell({ onSignOut }: { onSignOut: () => void }) {
               aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
               title={dark ? "Light mode" : "Dark mode"}
             >
-              {dark ? "☀" : "☾"}
+              <Icon name={dark ? "sun" : "moon"} size={16} />
             </button>
           </div>
+          <div className="ol-foot-actions">
+            <a className="ol-foot-btn" href="/">
+              <Icon name="arrow" size={15} />
+              <span>Return to app</span>
+            </a>
+            <button type="button" className="ol-foot-btn" onClick={onSignOut}>
+              <Icon name="logout" size={15} />
+              <span>Sign out</span>
+            </button>
+          </div>
+          <p className="ol-note">You sign out automatically after 15 minutes without activity.</p>
+        </div>
+      </aside>
+      <main className="ol-main">
+        {/* Phone top bar, as previewed; hidden on desktop where the sidebar carries the brand. */}
+        <header className="ol-top">
+          <span className="ol-top-logo">
+            <LogoMark size={30} />
+          </span>
+          <span className="ol-top-title">Oga Landlord Admin</span>
+          <span className="ol-grow" />
+          <button
+            type="button"
+            className="ol-icon-btn ol-bell"
+            onClick={() => selectSection("overview")}
+            aria-label={alertCount > 0 ? `Admin alerts: ${alertCount} need attention` : "Admin alerts"}
+          >
+            <Icon name="bell" size={18} />
+            {alertCount > 0 && <span className="ol-bell-dot" aria-hidden="true" />}
+          </button>
+          <button type="button" className="ol-avatar ol-avatar-btn" onClick={() => selectSection("profile")} aria-label="My profile">
+            {initials}
+          </button>
         </header>
         <div className="ol-page" key={section}>
           <div className="ol-page-head">
             <div className="ol-title-row">
-              <span className="ol-crumbs">Admin console › {def.label}</span>
               <h1>{def.title}</h1>
               <p className="ol-sub">{def.subtitle}</p>
             </div>
@@ -441,7 +469,7 @@ function AdminShell({ onSignOut }: { onSignOut: () => void }) {
         })}
         <button type="button" className={`ol-tab${mobileNavOpen ? " active" : ""}`} onClick={() => setMobileNavOpen(!mobileNavOpen)} aria-label="Open admin navigation">
           <span className="ol-tab-icon">
-            <Icon name="grid" size={21} />
+            <Icon name="menu" size={21} />
           </span>
           <span>More</span>
         </button>

@@ -7,7 +7,7 @@ import {
   sendMessage, startConversation,
   type ChatMessage, type Contact, type Conversation,
 } from "../lib/messages";
-import { Avatar } from "../ui";
+import { initials } from "../ui";
 
 function when(iso: string | null): string {
   if (!iso) return "";
@@ -18,6 +18,9 @@ function when(iso: string | null): string {
     ? d.toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit" })
     : d.toLocaleDateString("en-NG", { day: "numeric", month: "short" });
 }
+
+const roleClass = (role: string) =>
+  role === "agent" ? "cl-role-agent" : role === "landlord" ? "cl-role-landlord" : "cl-role-tenant";
 
 /** Messages: conversations with the people you have a real relationship with —
     landlord and tenant, landlord and agent, agent and tenant. */
@@ -117,31 +120,27 @@ export function Messages() {
   const newContacts = contacts.filter((c) => !(convs ?? []).some((v) => v.otherId === c.userId));
 
   return (
-    <section className="page">
-      <div className="head">
+    <section className="cl-page cl-page-fill">
+      <div className="cl-head-row">
         <div>
-          <h1>Messages</h1>
-          <p className="muted">
-            {profile?.role === "tenant"
-              ? "Write to your landlord, and to the agent who manages your home."
-              : profile?.role === "agent"
-                ? "Write to your landlords and to the tenants on the properties you manage."
-                : "Write to your tenants and your agents, right inside Oga Landlord."}
-          </p>
+          <h1 className="cl-page-h">Messages</h1>
+          <p className="cl-page-sub">Landlord, agent and tenant conversations — kept with the rent records.</p>
         </div>
-        <button className="bt dark" type="button" onClick={() => setStarting((v) => !v)}>
-          {starting ? "Cancel" : <><Icon name="plus" size={18} />New message</>}
+        <span className="cl-grow" />
+        <button className="cl-btn cl-btn-primary cl-btn-sm" type="button" onClick={() => setStarting((v) => !v)}>
+          {starting ? "Cancel" : <><Icon name="plus" size={16} />New message</>}
         </button>
       </div>
-      {error && <p className="msg" role="alert">{error}</p>}
 
-      <div className={`msgwrap${active ? " open" : ""}`}>
-        <div className="card listcard">
-          {starting && (
+      {error && <p className="cl-msg" role="alert">{error}</p>}
+
+      <div className={`cl-msg-wrap${active ? " open" : ""}`}>
+        <div className="cl-card cl-conv-list" role="listbox" aria-label="Conversations">
+          {starting ? (
             <>
-              <h2 className="nomt">Start a conversation</h2>
+              <h2 className="cl-panel-h cl-conv-h">Start a conversation</h2>
               {contacts.length === 0 && (
-                <p className="muted">
+                <p className="cl-hint cl-conv-pad">
                   {profile?.role === "tenant"
                     ? "Your landlord will appear here once your portal is set up."
                     : profile?.role === "agent"
@@ -149,85 +148,105 @@ export function Messages() {
                       : "Invite a tenant to the portal or connect an agent, and they will appear here."}
                 </p>
               )}
-              <div className="convlist">
-                {(newContacts.length ? newContacts : contacts).map((c) => (
-                  <button key={c.userId} type="button" className="convitem" disabled={busy} onClick={() => void startWith(c)}>
-                    <Avatar name={c.name} />
-                    <span className="who2">
-                      <strong>{c.name}</strong>
-                      <span><span className="rolelabel">{roleLabel(c.role)}</span>{c.context ? ` · ${c.context}` : ""}</span>
+              {(newContacts.length ? newContacts : contacts).map((c) => (
+                <button key={c.userId} type="button" className="cl-conv" disabled={busy} onClick={() => void startWith(c)}>
+                  <span className="cl-avatar" aria-hidden="true">{initials(c.name)}</span>
+                  <span className="cl-grow">
+                    <b>{c.name}</b>
+                    <span className={`cl-role-chip ${roleClass(c.role)}`}>
+                      {roleLabel(c.role)}{c.context ? ` · ${c.context}` : ""}
                     </span>
-                    <Icon name="arrow" size={18} />
-                  </button>
-                ))}
-              </div>
+                  </span>
+                  <Icon name="arrow" size={18} />
+                </button>
+              ))}
             </>
-          )}
-          {!starting && (
+          ) : (
             <>
-              {convs === null && !error && <p className="muted">Loading…</p>}
+              {convs === null && !error && <p className="cl-muted cl-conv-pad">Loading…</p>}
               {convs !== null && convs.length === 0 && (
-                <div className="empty">
-                  <span className="sic gold"><Icon name="chat" size={20} /></span>
-                  <h2>No conversations yet</h2>
-                  <p className="muted">Start one with the New message button.</p>
+                <div className="cl-empty cl-conv-empty">
+                  <span className="cl-emptyic"><Icon name="chat" size={20} /></span>
+                  <h2 className="cl-panel-h">No conversations yet</h2>
+                  <p className="cl-muted">Start one with the New message button.</p>
                 </div>
               )}
-              <div className="convlist">
-                {(convs ?? []).map((c) => (
-                  <button key={c.id} type="button" className={`convitem${active?.id === c.id ? " on" : ""}`} onClick={() => void openThread(c)}>
-                    <Avatar name={c.otherName} />
-                    <span className="who2">
-                      <strong>{c.otherName}</strong>
-                      <span><span className="rolelabel">{roleLabel(c.otherRole)}</span>{c.lastBody ? ` · ${c.lastBody}` : " · Say hello"}</span>
-                    </span>
-                    <span className="who2 convmeta">
-                      <span>{when(c.lastAt)}</span>
-                      {c.unread > 0 && <span className="navbadge">{c.unread > 99 ? "99+" : c.unread}</span>}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              {(convs ?? []).map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className={`cl-conv${active?.id === c.id ? " on" : ""}`}
+                  aria-selected={active?.id === c.id}
+                  onClick={() => void openThread(c)}
+                >
+                  <span className="cl-avatar" aria-hidden="true">{initials(c.otherName)}</span>
+                  <span className="cl-grow">
+                    <b>{c.otherName}</b>
+                    <small>{c.lastBody ?? "Say hello"}</small>
+                    <span className={`cl-role-chip ${roleClass(c.otherRole)}`}>{roleLabel(c.otherRole)}</span>
+                  </span>
+                  <span className="cl-when">{when(c.lastAt)}</span>
+                  {c.unread > 0 && <span className="cl-unread" aria-label={`${c.unread} unread`} />}
+                </button>
+              ))}
+              {(convs?.length ?? 0) > 0 && (
+                <p className="cl-hint cl-conv-pad">
+                  Tenants and agents see their own side of these conversations in their accounts, with the same role labels.
+                </p>
+              )}
             </>
           )}
         </div>
 
-        <div className="card threadcard">
+        <div className="cl-card cl-thread">
           {!active ? (
-            <div className="empty">
-              <span className="sic gold"><Icon name="chat" size={20} /></span>
-              <h2>Pick a conversation</h2>
-              <p className="muted">Your messages stay private between the two of you.</p>
+            <div className="cl-empty cl-thread-empty">
+              <span className="cl-emptyic"><Icon name="chat" size={20} /></span>
+              <h2 className="cl-panel-h">Pick a conversation</h2>
+              <p className="cl-muted">Your messages stay private between the two of you.</p>
             </div>
           ) : (
-            <div className="thread">
-              <div className="threadhead">
-                <button type="button" className="bt mini" onClick={() => setActive(null)} aria-label="Back to conversations">
+            <>
+              <div className="cl-thread-head">
+                <button type="button" className="cl-btn cl-btn-ghost cl-btn-sm cl-thread-back" onClick={() => setActive(null)} aria-label="Back to conversations">
                   <Icon name="prev" size={16} />Back
                 </button>
-                <Avatar name={active.otherName} />
-                <span className="who2">
-                  <strong>{active.otherName}</strong>
-                  <span className="rolelabel">{roleLabel(active.otherRole)}</span>
+                <span className="cl-avatar" aria-hidden="true">{initials(active.otherName)}</span>
+                <span className="cl-grow">
+                  <b>{active.otherName}</b>
+                  <small>{roleLabel(active.otherRole)}</small>
                 </span>
+                <span className={`cl-role-chip ${roleClass(active.otherRole)}`}>{roleLabel(active.otherRole)}</span>
               </div>
-              <div className="threadbody" ref={bodyRef}>
-                {thread.length === 0 && <p className="muted">No messages yet. Say hello.</p>}
-                {thread.map((m) => (
-                  <div key={m.id} className={`msgbubble ${m.senderId === profile?.user_id ? "me" : "them"}`}>
-                    {m.body}
-                    <small>{when(m.createdAt)}{m.senderId === profile?.user_id && m.readAt ? " · Read" : ""}</small>
-                  </div>
-                ))}
+              <div className="cl-thread-body" ref={bodyRef}>
+                {thread.length === 0 && <p className="cl-sys-msg">No messages yet. Say hello.</p>}
+                {thread.map((m) => {
+                  const mine = m.senderId === profile?.user_id;
+                  return (
+                    <div key={m.id} className={`cl-bubble ${mine ? "me" : "them"}`}>
+                      {!mine && <span className="cl-who-line">{roleLabel(active.otherRole)}</span>}
+                      {m.body}
+                      <small>{when(m.createdAt)}{mine && m.readAt ? " · Read" : ""}</small>
+                    </div>
+                  );
+                })}
               </div>
-              <form className="composer" onSubmit={send}>
-                <label className="sr-only" htmlFor="msg-body">Write a message</label>
-                <textarea id="msg-body" name="body" maxLength={2000} rows={2} placeholder={`Message ${active.otherName}…`} required />
-                <button className="bt dark" type="submit" disabled={busy}>
-                  <Icon name="send" size={18} />{busy ? "Sending…" : "Send"}
+              <form className="cl-composer" onSubmit={send}>
+                <label className="cl-sr-only" htmlFor="msg-body">Write a message</label>
+                <input
+                  id="msg-body"
+                  name="body"
+                  type="text"
+                  maxLength={2000}
+                  placeholder={`Message ${active.otherName.split(" ")[0]}…`}
+                  autoComplete="off"
+                  required
+                />
+                <button className="cl-btn cl-btn-primary cl-btn-sm cl-send" type="submit" disabled={busy}>
+                  <Icon name="send" size={16} />{busy ? "Sending…" : "Send"}
                 </button>
               </form>
-            </div>
+            </>
           )}
         </div>
       </div>

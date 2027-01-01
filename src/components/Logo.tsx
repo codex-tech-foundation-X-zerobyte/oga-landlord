@@ -1,20 +1,44 @@
-import crest from "../assets/crest.webp";
-
-/** The Calm Ledger mark: a deep-indigo tile with a brass roofline and door.
-    Drawn as SVG so it stays sharp at favicon size, where the detailed
-    crest becomes illegible. */
-export function LogoMark({ size = 40 }: { size?: number }) {
+/** Calm Ledger mark, exactly as the approved preview: a deep-indigo tile
+    (34px, 9px radius at nav size) with a brass home line drawing.
+    Drawn as SVG so it stays sharp at every size. No violet, no lavender. */
+export function LogoMark({ size = 34 }: { size?: number }) {
   return (
-    <svg className="mark-img" width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Oga Landlord">
-      <rect width="64" height="64" rx="14" fill="#25215e" />
-      <path d="M12 30 32 13l20 17" fill="none" stroke="#d9a441" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M19 28v20h26V28" fill="none" stroke="#faf7f0" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M28 48V37h8v11" fill="none" stroke="#d9a441" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+    <svg
+      className="mark-img"
+      width={size}
+      height={size}
+      viewBox="0 0 34 34"
+      role="img"
+      aria-label="Oga Landlord"
+    >
+      <rect width="34" height="34" rx="9" fill="#25215E" />
+      <path
+        d="M8.5 16.2 17 8.8l8.5 7.4M11 14.6V25h12V14.6M14.8 25v-5.4h4.4V25"
+        fill="none"
+        stroke="#E9C979"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
-/** The full crest, with its own "Oga Landlord" lettering. Use it big, where there is room to read it. */
+/** Large lockup (mark + wordmark) in indigo/brass, replacing the old
+    violet crest artwork. `size` is the overall width in px. */
 export function LogoCrest({ size = 220, className = "" }: { size?: number; className?: string }) {
-  return <img className={`crest ${className}`.trim()} src={crest} alt="Oga Landlord" width={size} height={size} />;
+  const mark = Math.round(size * 0.24);
+  return (
+    <span
+      className={`cl-crest ${className}`.trim()}
+      role="img"
+      aria-label="Oga Landlord"
+      style={{ width: size, maxWidth: "100%" }}
+    >
+      <LogoMark size={mark} />
+      <span className="cl-crest-word" style={{ fontSize: Math.round(size * 0.135) }}>
+        Oga Landlord
+      </span>
+    </span>
+  );
 }

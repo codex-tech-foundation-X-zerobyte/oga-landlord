@@ -1,13 +1,11 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
-import { Icon } from "./components/Icons";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { PageTransitions } from "./components/PageTransitions";
 import { Legal } from "./legal/Legal";
-import { Stage } from "./components/Stage";
-import { Details, Faq, FeatureGrid, Footer, HowItWorks, Marquee, Pricing, Privacy, Trust, Views } from "./components/Sections";
+import { Footer, Hero, LandingBody } from "./components/Sections";
 import { useReveal } from "./hooks/useReveal";
 import { UpdatePrompt } from "./components/UpdatePrompt";
-import { LAUNCH_DATE, Seo } from "./seo";
+import { Seo } from "./seo";
 import { AboutPage, FeaturesPage, HowItWorksPage, PricingPage, SiteHeader, SupportPage } from "./components/PublicPages";
 
 function Landing() {
@@ -20,51 +18,9 @@ function Landing() {
         path="/"
       />
       <SiteHeader />
-      <main id="top">
-        <section className="hero">
-          <div className="wrap herogrid">
-            <div>
-              <p className="eyebrow">For landlords across Nigeria</p>
-              <h1>Rent, without the <em>awkward calls.</em></h1>
-              <p className="lead">
-                Oga Landlord tracks every flat, payment and tenancy, and writes the friendly reminders for you. You stay
-                organised. Your tenants stay respected.
-              </p>
-              <div className="cta">
-                <Link className="bt dark" to="/signup">Create your free account <Icon name="arrow" size={18} /></Link>
-                <Link className="bt ghost" to="/login">Log in</Link>
-              </div>
-              <ul className="proofs">
-                <li><Icon name="check" size={16} />Free during beta</li>
-                <li><Icon name="check" size={16} />Works on any phone</li>
-                <li><Icon name="check" size={16} />Reminders ready for WhatsApp</li>
-              </ul>
-              <p className="meta"><i />Made in Enugu, Nigeria · Launching {LAUNCH_DATE}</p>
-            </div>
-            <Stage />
-          </div>
-        </section>
-        <Marquee />
-        <HowItWorks />
-        <FeatureGrid />
-        <Details />
-        <Views />
-        <Trust />
-        <Pricing />
-        <Faq />
-        <section className="join" id="join">
-          <div className="wrap panel rv">
-            <div>
-              <h2>Ready to stop <em>chasing rent?</em></h2>
-              <p>Create a free account, add your first property and have your tenants and balances in one place today.</p>
-            </div>
-            <div className="ctas">
-              <Link className="bt dark" to="/signup">Create your free account <Icon name="arrow" size={18} /></Link>
-              <Link className="bt ghost" to="/login">I already have an account</Link>
-            </div>
-          </div>
-        </section>
-        <Privacy />
+      <main className="cl-main" id="top">
+        <Hero />
+        <LandingBody />
       </main>
       <Footer />
     </>

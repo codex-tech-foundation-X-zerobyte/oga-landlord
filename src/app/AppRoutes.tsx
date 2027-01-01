@@ -33,7 +33,6 @@ import { Help } from "./pages/Help";
 import { Agreements, Leases, Receipts, Reports, Units } from "./landlord/Lists";
 import "./app.css";
 import "./theme.css";
-import "../calm.css";
 
 const LANDLORD_GROUPS: readonly NavGroup[] = [
   { items: [

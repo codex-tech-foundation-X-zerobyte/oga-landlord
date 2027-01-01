@@ -2,7 +2,7 @@ import { ThemeToggle } from "../../components/ThemeToggle";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/Icons";
-import { LogoCrest, LogoMark } from "../../components/Logo";
+import { LogoMark } from "../../components/Logo";
 import { useAuth } from "../AuthProvider";
 import { authError, friendlyError } from "../lib/errors";
 import { cleanCode, codeFromHash, groupCode, looksLikeCode } from "../lib/tenantPortal";
@@ -10,29 +10,96 @@ import { supabase } from "../supabase";
 import { DexSignInButton } from "../DexSignIn";
 import { Turnstile } from "../../components/Turnstile";
 
-function AuthLayout({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
+/* Calm Ledger auth, matching Samuel's approved preview: a ledger-ruled
+   paper side panel (no indigo crest panel) beside the sign-in card.
+   Auth logic, Turnstile CAPTCHA and "Sign in with Dex" are unchanged. */
+function AuthLayout({
+  title, sub, children, footer,
+}: {
+  title: string;
+  sub?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
   return (
-    <div className="ap authsplit">
-      <span className="themecorner"><ThemeToggle /></span>
-      <aside className="authside">
-        <Link className="authcrest" to="/" aria-label="Oga Landlord home"><LogoCrest size={200} /></Link>
-        <div>
-          <h2>Rent, without the <em>awkward calls.</em></h2>
-          <ul>
-            <li><span className="sic gold"><Icon name="wallet" size={18} /></span>Track every flat, payment and balance</li>
-            <li><span className="sic gold"><Icon name="receipt" size={18} /></span>Numbered receipts in one tap</li>
-            <li><span className="sic gold"><Icon name="bell" size={18} /></span>Friendly reminders, ready for WhatsApp</li>
-          </ul>
-        </div>
-        <p>Free during beta. Made in Enugu, Nigeria.</p>
+    <div className="cl-auth-wrap">
+      <span className="cl-themecorner"><ThemeToggle /></span>
+      <aside className="cl-auth-side">
+        <Link className="cl-wordmark" to="/" aria-label="Oga Landlord home">
+          <LogoMark size={34} />
+          Oga Landlord
+        </Link>
+        <h2>Your rent ledger, kept calmly.</h2>
+        <p>Sign in to see what has been collected, what is due, and who needs a gentle reminder.</p>
+        <ul>
+          <li><Icon name="shield" size={16} />Your records stay private to your account</li>
+          <li><Icon name="receipt" size={16} />Every payment receipted and recorded</li>
+          <li><Icon name="users" size={16} />Tenants and agents see only their own page</li>
+        </ul>
       </aside>
-      <div className="authmain">
-        <div className="card auth">
-          <Link className="logo only-mobile" to="/"><LogoMark size={44} />Oga Landlord</Link>
+      <div className="cl-auth-main">
+        <div className="cl-auth-card">
+          <Link className="cl-wordmark cl-auth-wordmark" to="/" aria-label="Oga Landlord home">
+            <LogoMark size={34} />
+            Oga Landlord
+          </Link>
           <h1>{title}</h1>
+          {sub && <p className="cl-auth-sub">{sub}</p>}
           {children}
-          {footer && <p className="alt">{footer}</p>}
+          {footer && <p className="cl-auth-foot">{footer}</p>}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PasswordField({
+  label, name = "password", autoComplete, placeholder, minLength,
+}: {
+  label: string;
+  name?: string;
+  autoComplete: string;
+  placeholder?: string;
+  minLength?: number;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="cl-field">
+      <label htmlFor={`cl-${name}`}>{label}</label>
+      <div className="cl-inwrap">
+        <input
+          id={`cl-${name}`}
+          name={name}
+          type={show ? "text" : "password"}
+          autoComplete={autoComplete}
+          placeholder={placeholder}
+          minLength={minLength}
+          required
+        />
+        <button
+          type="button"
+          className="cl-eye"
+          aria-label={show ? "Hide password" : "Show password"}
+          aria-pressed={show}
+          onClick={() => setShow((s) => !s)}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            {show && <path d="m4 4 16 16" />}
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function EmailField({ autoComplete = "username" }: { autoComplete?: string }) {
+  return (
+    <div className="cl-field">
+      <label htmlFor="cl-email">Email address</label>
+      <div className="cl-inwrap">
+        <input id="cl-email" name="email" type="email" autoComplete={autoComplete} placeholder="you@example.com" required />
       </div>
     </div>
   );
@@ -70,16 +137,28 @@ export function Login() {
   }
 
   return (
-    <AuthLayout title="Welcome back" footer={<>New here? <Link to="/signup">Create an account</Link></>}>
+    <AuthLayout
+      title="Welcome back"
+      sub="Sign in to your landlord, agent or tenant account."
+      footer={<>New to Oga Landlord? <Link to="/signup">Create an account</Link></>}
+    >
+      <div className="cl-dex">
+        <DexSignInButton returnPath="/app" />
+      </div>
+      <div className="cl-or">or with email</div>
       <form onSubmit={onSubmit}>
-        <label>Email<input name="email" type="email" autoComplete="username" required /></label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+        <EmailField />
+        <PasswordField label="Password" autoComplete="current-password" placeholder="Your password" />
         <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
-        <button className="bt dark" type="submit" disabled={busy || !captcha}>{busy ? "Signing in…" : "Log in"}</button>
-        <p className="msg" role="status">{msg}</p>
+        <button className="cl-btn cl-btn-primary cl-btn-full" type="submit" disabled={busy || !captcha}>
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+        <p className="cl-msg" role="status">{msg}</p>
       </form>
-      <DexSignInButton returnPath="/app" />
-      <p className="alt"><Link to="/forgot">Forgot your password?</Link></p>
+      <div className="cl-auth-links">
+        <Link to="/forgot">Forgot password?</Link>
+        <Link to="/join">I was invited</Link>
+      </div>
     </AuthLayout>
   );
 }
@@ -109,20 +188,20 @@ function CheckEmail({ email, onWrongAddress }: { email: string; onWrongAddress: 
   }
 
   return (
-    <AuthLayout title="Check your email" footer={<>Already confirmed? <Link to="/login">Log in</Link></>}>
-      <p>We sent a confirmation link to <strong>{email}</strong>. Open it, then log in.</p>
-      <ul className="tips">
+    <AuthLayout title="Check your email" footer={<>Already confirmed? <Link to="/login">Sign in</Link></>}>
+      <p className="cl-auth-text">We sent a confirmation link to <strong>{email}</strong>. Open it, then sign in.</p>
+      <ul className="cl-tips">
         <li>It can take a minute or two to arrive.</li>
         <li>Look in your spam, junk or promotions folder.</li>
-        <li>If you already have an account with this email, <Link to="/login">log in</Link> or <Link to="/forgot">reset your password</Link> instead. No new email is sent in that case.</li>
+        <li>If you already have an account with this email, <Link to="/login">sign in</Link> or <Link to="/forgot">reset your password</Link> instead. No new email is sent in that case.</li>
       </ul>
-      {note && <p className="msg ok" role="status">{note}</p>}
+      {note && <p className="cl-msg cl-msg-ok" role="status">{note}</p>}
       <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
-      <div className="row">
-        <button className="bt dark" type="button" onClick={() => void resend()} disabled={busy || wait > 0 || !captcha}>
+      <div className="cl-auth-row">
+        <button className="cl-btn cl-btn-primary" type="button" onClick={() => void resend()} disabled={busy || wait > 0 || !captcha}>
           {wait > 0 ? `Send again in ${wait}s` : busy ? "Sending…" : "Send the email again"}
         </button>
-        <button className="bt" type="button" onClick={onWrongAddress}>Use a different email</button>
+        <button className="cl-btn cl-btn-ghost" type="button" onClick={onWrongAddress}>Use a different email</button>
       </div>
     </AuthLayout>
   );
@@ -163,24 +242,36 @@ export function Signup() {
 
   if (sentTo) return <CheckEmail email={sentTo} onWrongAddress={() => setSentTo(null)} />;
   return (
-    <AuthLayout title="Create your account" footer={<>Already have an account? <Link to="/login">Log in</Link></>}>
+    <AuthLayout
+      title="Create your account"
+      sub="Free during beta. Add your first property in a couple of minutes."
+      footer={<>Already have an account? <Link to="/login">Sign in</Link></>}
+    >
       <form onSubmit={onSubmit}>
-        <fieldset>
+        <fieldset className="cl-rolepick-wrap">
           <legend>I am a</legend>
-          <div className="rolepick">
+          <div className="cl-rolepick">
             <label><input type="radio" name="role" value="landlord" defaultChecked /><span><b>Landlord</b><span>I own or manage my own properties and tenants. Free during beta.</span></span></label>
             <label><input type="radio" name="role" value="agent" /><span><b>Agent or caretaker</b><span>I manage properties for landlords who connect me with a Connect ID.</span></span></label>
           </div>
-          <p className="muted">Tenants join with an invite code from their landlord, on the <Link to="/join">tenant join page</Link>.</p>
+          <p className="cl-auth-text">Tenants join with an invite code from their landlord, on the <Link to="/join">tenant join page</Link>.</p>
         </fieldset>
-        <label>Full name<input name="name" autoComplete="name" maxLength={120} required /></label>
-        <label>Email<input name="email" type="email" autoComplete="email" required /></label>
-        <label>Password<input name="password" type="password" autoComplete="new-password" minLength={10} required /></label>
-        <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required /></label>
-        <label className="radio"><input type="checkbox" name="agree" /> <span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">terms</a> and the <a href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</span></label>
+        <div className="cl-field">
+          <label htmlFor="cl-name">Full name</label>
+          <div className="cl-inwrap"><input id="cl-name" name="name" autoComplete="name" maxLength={120} required /></div>
+        </div>
+        <EmailField autoComplete="email" />
+        <PasswordField label="Password" autoComplete="new-password" minLength={10} />
+        <PasswordField label="Confirm password" name="confirm" autoComplete="new-password" minLength={10} />
+        <label className="cl-check">
+          <input type="checkbox" name="agree" />
+          <span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">terms</a> and the <a href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</span>
+        </label>
         <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
-        <button className="bt dark" type="submit" disabled={busy || !captcha}>{busy ? "Creating…" : "Create account"}</button>
-        <p className="msg" role="status">{msg}</p>
+        <button className="cl-btn cl-btn-primary cl-btn-full" type="submit" disabled={busy || !captcha}>
+          {busy ? "Creating…" : "Create account"}
+        </button>
+        <p className="cl-msg" role="status">{msg}</p>
       </form>
     </AuthLayout>
   );
@@ -241,18 +332,34 @@ export function Join() {
 
   if (sentTo) return <CheckEmail email={sentTo} onWrongAddress={() => setSentTo(null)} />;
   return (
-    <AuthLayout title="Join as a tenant" footer={<>Already have a login? <Link to="/login">Log in</Link></>}>
-      <p className="muted">Your landlord sent you an invite code. Use it to create your login.</p>
+    <AuthLayout
+      title="Join as a tenant"
+      sub="Your landlord sent you an invite code. Use it to create your login."
+      footer={<>Already have a login? <Link to="/login">Sign in</Link></>}
+    >
       <form onSubmit={onSubmit}>
-        <label>Invite code<input name="code" defaultValue={groupCode(code)} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX" required /></label>
-        <label>Full name<input name="name" autoComplete="name" maxLength={120} required /></label>
-        <label>Email<input name="email" type="email" autoComplete="email" required /></label>
-        <label>Password<input name="password" type="password" autoComplete="new-password" minLength={10} required /></label>
-        <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required /></label>
-        <label className="radio"><input type="checkbox" name="agree" /> <span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">terms</a> and the <a href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</span></label>
+        <div className="cl-field">
+          <label htmlFor="cl-code">Invite code</label>
+          <div className="cl-inwrap">
+            <input id="cl-code" name="code" defaultValue={groupCode(code)} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX" required />
+          </div>
+        </div>
+        <div className="cl-field">
+          <label htmlFor="cl-name">Full name</label>
+          <div className="cl-inwrap"><input id="cl-name" name="name" autoComplete="name" maxLength={120} required /></div>
+        </div>
+        <EmailField autoComplete="email" />
+        <PasswordField label="Password" autoComplete="new-password" minLength={10} />
+        <PasswordField label="Confirm password" name="confirm" autoComplete="new-password" minLength={10} />
+        <label className="cl-check">
+          <input type="checkbox" name="agree" />
+          <span>I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer">terms</a> and the <a href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>.</span>
+        </label>
         <Turnstile onToken={setCaptcha} resetKey={captchaReset} />
-        <button className="bt dark" type="submit" disabled={busy || !captcha}>{busy ? "Creating…" : "Create my login"}</button>
-        <p className="msg" role="status">{msg}</p>
+        <button className="cl-btn cl-btn-primary cl-btn-full" type="submit" disabled={busy || !captcha}>
+          {busy ? "Creating…" : "Create my login"}
+        </button>
+        <p className="cl-msg" role="status">{msg}</p>
       </form>
     </AuthLayout>
   );
@@ -283,14 +390,24 @@ export function ClaimInvite() {
   }
 
   return (
-    <AuthLayout title="Enter your invite code" footer={<>Not a tenant? <button className="linkbtn" type="button" onClick={() => void signOut()}>Sign out</button></>}>
-      <p className="muted">Your login is ready. One last step: enter the invite code your landlord sent you.</p>
+    <AuthLayout
+      title="Enter your invite code"
+      sub="Your login is ready. One last step: enter the invite code your landlord sent you."
+      footer={<>Not a tenant? <button className="cl-linkbtn" type="button" onClick={() => void signOut()}>Sign out</button></>}
+    >
       <form onSubmit={onSubmit}>
-        <label>Invite code<input name="code" defaultValue={groupCode(saved)} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX" required /></label>
-        <button className="bt dark" type="submit" disabled={busy}>{busy ? "Checking…" : "Continue"}</button>
-        <p className="msg" role="status">{msg}</p>
+        <div className="cl-field">
+          <label htmlFor="cl-code">Invite code</label>
+          <div className="cl-inwrap">
+            <input id="cl-code" name="code" defaultValue={groupCode(saved)} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX-XXXX" required />
+          </div>
+        </div>
+        <button className="cl-btn cl-btn-primary cl-btn-full" type="submit" disabled={busy}>
+          {busy ? "Checking…" : "Continue"}
+        </button>
+        <p className="cl-msg" role="status">{msg}</p>
       </form>
-      <p className="alt"><Link to="/admin">Administrator? Go to the admin page.</Link></p>
+      <p className="cl-auth-text"><Link to="/admin">Administrator? Go to the admin page.</Link></p>
     </AuthLayout>
   );
 }
@@ -312,17 +429,19 @@ export function Forgot() {
   if (sent) {
     return (
       <AuthLayout title="Check your email">
-        <p>If that email has an account, we’ve sent a link to choose a new password.</p>
-        <p className="alt"><Link to="/login">Back to log in</Link></p>
+        <p className="cl-auth-text">If that email has an account, we’ve sent a link to choose a new password.</p>
+        <p className="cl-auth-text"><Link to="/login">Back to sign in</Link></p>
       </AuthLayout>
     );
   }
   return (
-    <AuthLayout title="Reset your password" footer={<Link to="/login">Back to log in</Link>}>
+    <AuthLayout title="Reset your password" footer={<Link to="/login">Back to sign in</Link>}>
       <form onSubmit={onSubmit}>
-        <label>Email<input name="email" type="email" autoComplete="username" required /></label>
+        <EmailField />
         <Turnstile onToken={setCaptcha} />
-        <button className="bt dark" type="submit" disabled={busy || !captcha}>Send reset link</button>
+        <button className="cl-btn cl-btn-primary cl-btn-full" type="submit" disabled={busy || !captcha}>
+          Send reset link
+        </button>
       </form>
     </AuthLayout>
   );
@@ -347,21 +466,23 @@ export function Reset() {
     navigate("/app", { replace: true });
   }
 
-  if (loading) return <AuthLayout title="One moment…"><p>Checking your link…</p></AuthLayout>;
+  if (loading) return <AuthLayout title="One moment…"><p className="cl-auth-text">Checking your link…</p></AuthLayout>;
   if (!session) {
     return (
       <AuthLayout title="This link has expired" footer={<Link to="/forgot">Request a new link</Link>}>
-        <p>Reset links work once and expire after a short time.</p>
+        <p className="cl-auth-text">Reset links work once and expire after a short time.</p>
       </AuthLayout>
     );
   }
   return (
     <AuthLayout title="Choose a new password">
       <form onSubmit={onSubmit}>
-        <label>New password<input name="password" type="password" autoComplete="new-password" minLength={10} required /></label>
-        <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required /></label>
-        <button className="bt dark" type="submit" disabled={busy}>Save password</button>
-        <p className="msg" role="status">{msg}</p>
+        <PasswordField label="New password" autoComplete="new-password" minLength={10} />
+        <PasswordField label="Confirm password" name="confirm" autoComplete="new-password" minLength={10} />
+        <button className="cl-btn cl-btn-primary cl-btn-full" type="submit" disabled={busy}>
+          Save password
+        </button>
+        <p className="cl-msg" role="status">{msg}</p>
       </form>
     </AuthLayout>
   );
