@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "./AuthProvider";
-import { Shell, type NavItem } from "./Shell";
+import { Shell, type NavGroup, type NavItem } from "./Shell";
 import { ClaimInvite, Forgot, Join, Login, Reset, Signup } from "./pages/AuthPages";
 import { DexCallback } from "./DexSignIn";
 import { Settings } from "./pages/Settings";
@@ -26,32 +26,98 @@ import { TenantPayments } from "./tenant/TenantPayments";
 import { TenantRequests } from "./tenant/TenantRequests";
 import { TenantAgreement } from "./tenant/TenantAgreement";
 import { TenantReceipt } from "./tenant/TenantReceipt";
+import { Tenancy, TenantReceipts } from "./tenant/Tenancy";
+import { Messages } from "./pages/Messages";
+import { Ads } from "./pages/Ads";
+import { Help } from "./pages/Help";
+import { Agreements, Leases, Receipts, Reports, Units } from "./landlord/Lists";
 import "./app.css";
 import "./theme.css";
+import "../calm.css";
 
-const LANDLORD_NAV: readonly NavItem[] = [
+const LANDLORD_GROUPS: readonly NavGroup[] = [
+  { items: [
+    { to: "/app", label: "Dashboard", icon: "home", end: true },
+    { to: "/app/properties", label: "Properties", icon: "building" },
+    { to: "/app/units", label: "Units", icon: "door" },
+    { to: "/app/people", label: "Tenants", icon: "users" },
+    { to: "/app/leases", label: "Leases", icon: "scroll" },
+  ] },
+  { head: "Money", items: [
+    { to: "/app/money", label: "Payments", icon: "wallet" },
+    { to: "/app/receipts", label: "Receipts", icon: "receipt" },
+    { to: "/app/agreements", label: "Agreements", icon: "file" },
+    { to: "/app/reports", label: "Reports", icon: "chart" },
+  ] },
+  { head: "People", items: [
+    { to: "/app/messages", label: "Messages", icon: "chat", badge: "messages" },
+    { to: "/app/agents", label: "Agents", icon: "users" },
+    { to: "/app/requests", label: "Repairs", icon: "alert" },
+    { to: "/app/available", label: "Available units", icon: "inbox" },
+    { to: "/app/ads", label: "Ads", icon: "megaphone" },
+  ] },
+  { head: "Account", items: [
+    { to: "/app/billing", label: "Billing", icon: "wallet" },
+    { to: "/app/import", label: "Import", icon: "upload" },
+    { to: "/app/settings", label: "Settings", icon: "settings" },
+    { to: "/app/help", label: "Help", icon: "help" },
+  ] },
+];
+const LANDLORD_TABS: readonly NavItem[] = [
   { to: "/app", label: "Home", icon: "home", end: true },
   { to: "/app/properties", label: "Properties", icon: "building" },
-  { to: "/app/people", label: "People", icon: "users" },
   { to: "/app/money", label: "Money", icon: "wallet" },
+  { to: "/app/messages", label: "Messages", icon: "chat", badge: "messages" },
 ];
-const LANDLORD_MANAGE: readonly NavItem[] = [
-  { to: "/app/requests", label: "Repairs", icon: "alert" },
-  { to: "/app/available", label: "Available units", icon: "door" },
-  { to: "/app/agents", label: "Agents", icon: "users" },
-  { to: "/app/billing", label: "Plan and billing", icon: "wallet" },
-  { to: "/app/import", label: "Import", icon: "upload" },
+const AGENT_GROUPS: readonly NavGroup[] = [
+  { items: [
+    { to: "/app", label: "Dashboard", icon: "home", end: true },
+    { to: "/app/properties", label: "Properties", icon: "building" },
+    { to: "/app/units", label: "Units", icon: "door" },
+    { to: "/app/people", label: "Tenants", icon: "users" },
+    { to: "/app/leases", label: "Leases", icon: "scroll" },
+  ] },
+  { head: "Money", items: [
+    { to: "/app/money", label: "Payments", icon: "wallet" },
+    { to: "/app/receipts", label: "Receipts", icon: "receipt" },
+    { to: "/app/agreements", label: "Agreements", icon: "file" },
+    { to: "/app/reports", label: "Reports", icon: "chart" },
+  ] },
+  { head: "People", items: [
+    { to: "/app/messages", label: "Messages", icon: "chat", badge: "messages" },
+    { to: "/app/connections", label: "Landlords", icon: "users" },
+    { to: "/app/requests", label: "Repairs", icon: "alert" },
+    { to: "/app/available", label: "Available units", icon: "inbox" },
+    { to: "/app/ads", label: "Ads", icon: "megaphone" },
+  ] },
+  { head: "Account", items: [
+    { to: "/app/settings", label: "Settings", icon: "settings" },
+    { to: "/app/help", label: "Help", icon: "help" },
+  ] },
 ];
-const AGENT_MANAGE: readonly NavItem[] = [
-  { to: "/app/requests", label: "Repairs", icon: "alert" },
-  { to: "/app/available", label: "Available units", icon: "door" },
-  { to: "/app/connections", label: "Landlords", icon: "users" },
+const TENANT_GROUPS: readonly NavGroup[] = [
+  { items: [
+    { to: "/app", label: "Home", icon: "home", end: true },
+    { to: "/app/tenancy", label: "My tenancy", icon: "door" },
+    { to: "/app/payments", label: "Rent & payments", icon: "wallet" },
+    { to: "/app/receipts", label: "Receipts", icon: "receipt" },
+    { to: "/app/agreement", label: "Agreements", icon: "file" },
+  ] },
+  { head: "People", items: [
+    { to: "/app/messages", label: "Messages", icon: "chat", badge: "messages" },
+    { to: "/app/requests", label: "Requests", icon: "alert" },
+    { to: "/app/ads", label: "Ads", icon: "megaphone" },
+  ] },
+  { head: "Account", items: [
+    { to: "/app/settings", label: "Settings", icon: "settings" },
+    { to: "/app/help", label: "Help", icon: "help" },
+  ] },
 ];
-const TENANT_NAV: readonly NavItem[] = [
+const TENANT_TABS: readonly NavItem[] = [
   { to: "/app", label: "Home", icon: "home", end: true },
-  { to: "/app/payments", label: "Payments", icon: "receipt" },
-  { to: "/app/requests", label: "Repairs", icon: "door" },
-  { to: "/app/agreement", label: "Agreement", icon: "file" },
+  { to: "/app/payments", label: "Rent", icon: "wallet" },
+  { to: "/app/messages", label: "Messages", icon: "chat", badge: "messages" },
+  { to: "/app/receipts", label: "Receipts", icon: "receipt" },
 ];
 
 function Centered({ children }: { children: ReactNode }) {
@@ -62,7 +128,7 @@ function Centered({ children }: { children: ReactNode }) {
 function WorkApp({ agent }: { agent: boolean }) {
   return (
     <AccessProvider>
-      <Shell items={LANDLORD_NAV} manage={agent ? AGENT_MANAGE : LANDLORD_MANAGE}>
+      <Shell groups={agent ? AGENT_GROUPS : LANDLORD_GROUPS} tabs={LANDLORD_TABS}>
         <Routes>
           <Route index element={<Home />} />
           <Route path="properties" element={<Properties />} />
@@ -71,7 +137,15 @@ function WorkApp({ agent }: { agent: boolean }) {
           <Route path="people/new" element={<AddTenant />} />
           <Route path="people/:id" element={<TenantDetail />} />
           <Route path="money" element={<Money />} />
+          <Route path="units" element={<Units />} />
+          <Route path="leases" element={<Leases />} />
+          <Route path="receipts" element={<Receipts />} />
           <Route path="receipts/:id" element={<Receipt />} />
+          <Route path="agreements" element={<Agreements />} />
+          <Route path="reports" element={<Reports />} />
+          <Route path="messages" element={<Messages />} />
+          <Route path="ads" element={<Ads />} />
+          <Route path="help" element={<Help />} />
           <Route path="requests" element={<Requests />} />
           <Route path="billing" element={<Billing />} />
           <Route path="agreement/:leaseId" element={<Agreement />} />
@@ -90,10 +164,15 @@ function WorkApp({ agent }: { agent: boolean }) {
 /** The tenant portal. Read-only: tenants see their own rent, receipts and landlord contact, and nothing else. */
 function TenantApp() {
   return (
-    <Shell items={TENANT_NAV}>
+    <Shell groups={TENANT_GROUPS} tabs={TENANT_TABS}>
       <Routes>
         <Route index element={<TenantHome />} />
+        <Route path="tenancy" element={<Tenancy />} />
         <Route path="payments" element={<TenantPayments />} />
+        <Route path="receipts" element={<TenantReceipts />} />
+        <Route path="messages" element={<Messages />} />
+        <Route path="ads" element={<Ads />} />
+        <Route path="help" element={<Help />} />
         <Route path="agreement" element={<TenantAgreement />} />
         <Route path="requests" element={<TenantRequests />} />
         <Route path="receipts/:id" element={<TenantReceipt />} />

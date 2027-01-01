@@ -22,7 +22,7 @@ function server(bad) {
       const denied = () => send(401, { code: "42501", message: "permission denied" });
       // ---- website
       if (p === "/assets/index.js") return send(200, bad.bundle ? `const k="${SERVICE}";const p="sk_live_abcdefghijkl";` : `const k="${ANON}";`);
-      if (p === "/site.webmanifest" || p === "/favicon-32.png") return send(200, "x");
+      if (["/site.webmanifest", "/favicon-32-v2.png", "/icon-192-v2.png", "/sw.js"].includes(p)) return send(200, "x");
       if (["/", "/app", "/login"].includes(p) || (p === "/admin" && !bad.spa)) return send(200, makeHtml(), bad.headers ? {} : { "x-frame-options": "DENY", "x-content-type-options": "nosniff" });
       if (p === "/admin") return send(404, "not found");
       // ---- tables

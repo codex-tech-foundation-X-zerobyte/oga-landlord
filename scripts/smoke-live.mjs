@@ -156,7 +156,7 @@ export async function runChecks({ site, url, anonKey, fetchImpl = fetch, migrati
       }
       if (bad) add("FAIL", "Website", "A secret is inside the website's code", bad);
       else add("PASS", "Website", "No secret keys are inside the website's code", `${scripts.length} script(s) read`);
-      for (const f of ["/site.webmanifest", "/favicon-32.png"]) {
+      for (const f of ["/site.webmanifest", "/favicon-32-v2.png", "/icon-192-v2.png", "/sw.js"]) {
         const r = await call(`${s}${f}`);
         if (r.status === 200) add("PASS", "Website", `${f} is there`);
         else add("WARN", "Website", `${f} is missing`, `status ${r.status}`);

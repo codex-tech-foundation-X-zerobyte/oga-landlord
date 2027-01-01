@@ -1,0 +1,147 @@
+/* Calm Ledger — the single design-token source for Oga Landlord.
+   Approved by Samuel, 1 January 2027. Landing, landlord/agent app, tenant
+   portal and admin all read these values; older stylesheets keep their
+   component rules but no longer define their own colours.
+   Warm paper, deep indigo, restrained brass. Light is all-light,
+   dark is all-dark. IBM Plex Serif for display, IBM Plex Sans for UI. */
+
+:root {
+  --paper: #faf7f0;
+  --surface: #ffffff;
+  --surface-2: #f3eee1;
+  --ink: #1d2430;
+  --muted: #5c6470;
+  --indigo: #25215e;
+  --indigo-2: #35307a;
+  --brass: #b7791f;
+  --brass-soft: #f0e3c8;
+  --paid: #177245;
+  --overdue: #b42318;
+  --warn: #b54708;
+  --line: rgba(29, 36, 48, .14);
+  --on-indigo: #faf7f0;
+  --shadow-1: 0 1px 2px rgba(29, 36, 48, .05), 0 8px 24px -16px rgba(29, 36, 48, .25);
+  --radius-card: 12px;
+  --radius-input: 10px;
+  --serif: "IBM Plex Serif", Georgia, "Times New Roman", serif;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Legacy variable names, mapped onto Calm Ledger so every existing
+     component rule picks up the new system without a rewrite. */
+  --bg: var(--paper);
+  --sf: var(--surface);
+  --mut: var(--muted);
+  --ac: var(--indigo-2);
+  --fg: var(--paid);
+  --deep: var(--indigo);
+  --br: var(--brass);
+  --gold: var(--brass);
+  --ln: var(--line);
+  --on: var(--on-indigo);
+  --rad: var(--radius-input);
+  --soft: var(--surface-2);
+  --soft2: var(--brass-soft);
+  --lav: var(--brass-soft);
+  --lav2: var(--brass-soft);
+  --accent-fill: var(--indigo);
+  --shadow: var(--shadow-1);
+  --hi: none;
+  --surf: var(--surface);
+  --d1: var(--shadow-1);
+  --side-bg: var(--surface);
+  --side-ink: var(--ink);
+  --side-mut: var(--muted);
+  --side-act: var(--surface-2);
+  --side-act-ink: var(--indigo);
+  --side-hover: var(--surface-2);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #11131f;
+    --surface: #1b1e2e;
+    --surface-2: #23263a;
+    --ink: #f2efe6;
+    --muted: #a8adbd;
+    --indigo: #2a2666;
+    --indigo-2: #a9a3e8;
+    --brass: #d9a441;
+    --brass-soft: #3a3220;
+    --paid: #4cc38a;
+    --overdue: #f08a80;
+    --warn: #e8a33d;
+    --line: rgba(242, 239, 230, .14);
+    --on-indigo: #faf7f0;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px -18px rgba(0, 0, 0, .7);
+    --side-act-ink: var(--ink);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper: #11131f;
+  --surface: #1b1e2e;
+  --surface-2: #23263a;
+  --ink: #f2efe6;
+  --muted: #a8adbd;
+  --indigo: #2a2666;
+  --indigo-2: #a9a3e8;
+  --brass: #d9a441;
+  --brass-soft: #3a3220;
+  --paid: #4cc38a;
+  --overdue: #f08a80;
+  --warn: #e8a33d;
+  --line: rgba(242, 239, 230, .14);
+  --on-indigo: #faf7f0;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px -18px rgba(0, 0, 0, .7);
+  --side-act-ink: var(--ink);
+  color-scheme: dark;
+}
+
+/* Admin console tokens mirror the same source. */
+.adm-shell {
+  --ol-bg: var(--paper);
+  --ol-surface: var(--surface);
+  --ol-surface2: var(--surface-2);
+  --ol-ink: var(--ink);
+  --ol-muted: var(--muted);
+  --ol-line: var(--line);
+  --ol-ac: var(--indigo);
+  --ol-ac-ink: var(--on-indigo);
+  --ol-deep: var(--indigo);
+  --ol-good: var(--paid);
+  --ol-warn: var(--warn);
+  --ol-bad: var(--overdue);
+  --ol-gold: var(--brass);
+  --ol-c1: #35307a;
+  --ol-c2: #177245;
+  --ol-c3: #b7791f;
+  --ol-c4: #6b7c8d;
+  --ol-c5: #25215e;
+  --ol-c6: #8a5a44;
+  --ol-shadow: var(--shadow-1);
+  --ol-radius: var(--radius-card);
+  font-family: var(--sans);
+}
+.adm-shell.ol-dark {
+  --paper: #11131f;
+  --surface: #1b1e2e;
+  --surface-2: #23263a;
+  --ink: #f2efe6;
+  --muted: #a8adbd;
+  --indigo: #35307a;
+  --indigo-2: #a9a3e8;
+  --brass: #d9a441;
+  --paid: #4cc38a;
+  --overdue: #f08a80;
+  --warn: #e8a33d;
+  --line: rgba(242, 239, 230, .14);
+  --ol-c1: #a9a3e8;
+  --ol-c2: #4cc38a;
+  --ol-c3: #d9a441;
+  --ol-c4: #9fb0c3;
+  --ol-c5: #7d76d6;
+  --ol-c6: #c99a7c;
+}

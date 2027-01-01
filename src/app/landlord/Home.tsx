@@ -108,7 +108,7 @@ export function Home() {
           <p className="muted">{formatDate(today)}{d && d.tenants > 0 ? (isAgent ? ". Here is how the properties shared with you look." : ". Here is how your rent looks.") : isAgent ? ". Let’s get you connected." : ". Let’s get you set up."}</p>
         </div>
         <div className="row">
-          {!isAgent && <Link className="bt" to="/app/import"><Icon name="upload" size={18} />Import</Link>}
+          <Link className="bt" to="/app/messages"><Icon name="chat" size={18} />Messages</Link>
           {canAny("tenants", "rent") && <Link className="bt dark" to="/app/people/new"><Icon name="plus" size={18} />Add tenant</Link>}
         </div>
       </div>
@@ -166,14 +166,6 @@ export function Home() {
         </div>
       )}
 
-      {d && (
-        <div className="sgrid three">
-          <StatCard icon="building" tint="gold" label="Properties" value={d.properties} sub={<Link to="/app/properties">{isAgent ? "See properties" : "Manage properties"}</Link>} />
-          <StatCard icon="door" tint="green" label="Units let" value={`${d.activeLeases} of ${d.units}`}
-            sub={vacant > 0 ? <>{vacant} empty. <Link to="/app/available">{isAgent ? "See listed units" : "List them"}</Link></> : "Every unit has a tenant"} />
-          <StatCard icon="users" tint="blue" label="Tenants" value={d.tenants} sub={<Link to="/app/people">See everyone</Link>} />
-        </div>
-      )}
 
       {d && d.tenants > 0 && (
         <div className="cols2">
@@ -208,6 +200,15 @@ export function Home() {
               );
             })}
           </div>
+        </div>
+      )}
+
+      {d && (
+        <div className="sgrid three">
+          <StatCard icon="building" tint="gold" label="Properties" value={d.properties} sub={<Link to="/app/properties">{isAgent ? "See properties" : "Manage properties"}</Link>} />
+          <StatCard icon="door" tint="green" label="Units let" value={`${d.activeLeases} of ${d.units}`}
+            sub={vacant > 0 ? <>{vacant} empty. <Link to="/app/available">{isAgent ? "See listed units" : "List them"}</Link></> : "Every unit has a tenant"} />
+          <StatCard icon="users" tint="blue" label="Tenants" value={d.tenants} sub={<Link to="/app/people">See everyone</Link>} />
         </div>
       )}
     </section>

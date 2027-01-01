@@ -3,9 +3,17 @@ import { createPortal } from "react-dom";
 import { adminError, naira } from "./adminApi";
 import { useAdminAnalytics } from "./adminAnalytics";
 import { supabase } from "./client";
-import { DonutChart, Kpi, LineChart, BarChart } from "./AdminCharts";
+import { DonutChart, Kpi, BarChart } from "./AdminCharts";
 import type { AdminSectionId } from "./sections";
 
+const PLAN_NAMES: Record<string, string> = { beta: "Beta", starter: "Basic", growth: "Pro", portfolio: "Business" };
+export const planDisplayName = (code: string) => PLAN_NAMES[code] ?? code;
+/** Clean axis labels: ₦500K, ₦1.5M — never ₦1500.0K. */
+export const nairaAxis = (value: number) => {
+  if (value >= 1_000_000) return `₦${(value / 1_000_000).toFixed(value % 1_000_000 === 0 ? 0 : 1)}M`;
+  if (value >= 1_000) return `₦${Math.round(value / 1_000)}K`;
+  return `₦${Math.round(value)}`;
+};
 const short = (day: string) => (day ? new Date(`${day}T00:00:00`).toLocaleDateString("en-NG", { day: "numeric", month: "short" }) : "");
 
 /** One row from admin_overview(). Frozen contract (migration 0020, Package 3): a table of numbers. */
@@ -53,22 +61,10 @@ function normalizeOverview(raw: unknown): AdminOverviewRow {
 }
 
 const TILES: { label: string; key: keyof AdminOverviewRow; accent: string; sub?: (row: AdminOverviewRow) => string; tone?: (row: AdminOverviewRow) => "good" | "warn" | "bad" | undefined; onOpen?: AdminSectionId }[] = [
-  { label: "Landlords", key: "out_landlords", accent: "var(--ol-c1)" },
-  { label: "Agents", key: "out_agents", accent: "var(--ol-c2)" },
-  { label: "Tenants", key: "out_tenants", accent: "var(--ol-c3)" },
-  { label: "Properties", key: "out_properties", accent: "var(--ol-c4)" },
-  { label: "Units", key: "out_units", accent: "var(--ol-c5)" },
-  { label: "Active leases", key: "out_active_leases", accent: "var(--ol-c6)" },
-  { label: "Paying landlords", key: "out_paying", accent: "var(--ol-c2)", sub: (row) => `${row.out_trialing} trialing · ${row.out_active} active` },
-  { label: "Trialing", key: "out_trialing", accent: "var(--ol-c3)" },
-  {
-    label: "Past due",
-    key: "out_past_due",
-    accent: "var(--ol-c1)",
-    sub: () => "Payment is overdue",
-    tone: (row) => (row.out_past_due > 0 ? "bad" : "good"),
-    onOpen: "revenue",
-  },
+  { label: "Landlords", key: "out_landlords", accent: "var(--ol-c1)", sub: (row) => `${row.out_agents} agents · ${row.out_tenants} tenants`, onOpen: "landlords" },
+  { label: "Paying landlords", key: "out_paying", accent: "var(--ol-c2)", sub: (row) => `${row.out_trialing} on beta/trial · ${row.out_active} active`, onOpen: "revenue" },
+  { label: "Active leases", key: "out_active_leases", accent: "var(--ol-c3)", sub: (row) => `${row.out_properties} properties · ${row.out_units} units`, onOpen: "properties" },
+  { label: "Sign-ups (30 days)", key: "out_signups_30d", accent: "var(--ol-c4)", sub: (row) => `${row.out_signups_7d} in the last 7 days`, onOpen: "analytics" },
 ];
 
 export function AdminOverview({ onOpenSection }: { onOpenSection?: (id: AdminSectionId) => void }) {
@@ -104,7 +100,7 @@ export function AdminOverview({ onOpenSection }: { onOpenSection?: (id: AdminSec
   }
 
   const data = analytics.data;
-  const planSlices = (data?.plans ?? []).map((item) => ({ label: item.plan, value: item.landlords }));
+  const planSlices = (data?.plans ?? []).map((item) => ({ label: planDisplayName(item.plan), value: item.landlords }));
 
   return (
     <>
@@ -118,6 +114,30 @@ export function AdminOverview({ onOpenSection }: { onOpenSection?: (id: AdminSec
       {error && (
         <div className="ol-error" role="alert">
           {error}
+        </div>
+      )}
+      {overview && (
+        <div className="exceptions" aria-label="Needs attention">
+          {overview.out_past_due > 0 ? (
+            <button type="button" className="exception bad" onClick={() => onOpenSection?.("revenue")}>
+              <span><strong>{overview.out_past_due} landlord{overview.out_past_due === 1 ? "" : "s"} past due</strong><span>Plan payment is overdue — check Revenue.</span></span>
+              <span className="go">Open →</span>
+            </button>
+          ) : (
+            <div className="exception good"><span><strong>No landlord is past due</strong><span>Plan payments are in order.</span></span></div>
+          )}
+          {overview.out_open_maintenance > 0 && (
+            <button type="button" className="exception" onClick={() => onOpenSection?.("maintenance")}>
+              <span><strong>{overview.out_open_maintenance} open repair request{overview.out_open_maintenance === 1 ? "" : "s"}</strong><span>Reported by tenants across the platform.</span></span>
+              <span className="go">Open →</span>
+            </button>
+          )}
+          {overview.out_cancelled > 0 && (
+            <button type="button" className="exception" onClick={() => onOpenSection?.("landlords")}>
+              <span><strong>{overview.out_cancelled} cancelled subscription{overview.out_cancelled === 1 ? "" : "s"}</strong><span>Worth a look to see why they left.</span></span>
+              <span className="go">Open →</span>
+            </button>
+          )}
         </div>
       )}
       <div className="ol-kpi-grid">
@@ -159,10 +179,13 @@ export function AdminOverview({ onOpenSection }: { onOpenSection?: (id: AdminSec
               <span className="ol-skel-line" />
             </div>
           ) : (
-            <LineChart
+            <BarChart
               height={240}
               labels={(data?.signups ?? []).map((point) => short(point.date))}
-              series={[{ label: "Sign-ups", color: "var(--ol-c1)", values: (data?.signups ?? []).map((point) => point.count) }]}
+              values={(data?.signups ?? []).map((point) => point.count)}
+              format={(value) => String(Math.round(value))}
+              name="Sign-ups"
+              color="var(--ol-c1)"
             />
           )}
         </section>
@@ -177,11 +200,11 @@ export function AdminOverview({ onOpenSection }: { onOpenSection?: (id: AdminSec
           </div>
           {data ? (
             <div className="ol-donut-wrap">
-              <DonutChart slices={planSlices} size={150} thickness={18} centerValue={String(planSlices.filter((slice) => slice.value > 0).length)} centerLabel="plans in use" />
+              <DonutChart slices={planSlices} size={150} thickness={18} centerValue={String(planSlices.reduce((sum, slice) => sum + slice.value, 0))} centerLabel="landlords" />
               <ul className="ol-legend">
                 {planSlices.map((slice, index) => (
                   <li key={slice.label}>
-                    <i style={{ background: `var(--ol-c${(index % 6) + 1})` }} />
+                    <i className={`ol-dot-${(index % 6) + 1}`} />
                     {slice.label}
                     <b>{slice.value.toLocaleString("en-NG")}</b>
                   </li>
@@ -223,7 +246,7 @@ export function AdminOverview({ onOpenSection }: { onOpenSection?: (id: AdminSec
               height={200}
               labels={(data?.rent ?? []).map((point) => short(point.date))}
               values={(data?.rent ?? []).map((point) => point.kobo / 100)}
-              format={(value) => (value >= 1000 ? `₦${(value / 1000).toFixed(1)}K` : `₦${Math.round(value)}`)}
+              format={nairaAxis}
               name="Rent recorded"
               color="var(--ol-c2)"
             />

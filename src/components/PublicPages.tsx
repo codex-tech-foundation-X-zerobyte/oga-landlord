@@ -2,7 +2,8 @@ import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { LogoMark } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
-import { Details, Faq, Footer, HowItWorks, Pricing, Views } from "./Sections";
+import { Details, Faq, FeatureGrid, Footer, HowItWorks, Pricing, Trust, Views } from "./Sections";
+import { PLANS } from "../content";
 import { LAUNCH_DATE, NAV, Seo, type SeoProps } from "../seo";
 import { useReveal } from "../hooks/useReveal";
 
@@ -65,9 +66,30 @@ export function FeaturesPage() {
       heading={<>Rent, without the <em>awkward calls.</em></>}
       lede="Oga Landlord tracks every flat, payment and tenancy, and writes the friendly reminders for you. You stay organised. Your tenants stay respected."
     >
-      <HowItWorks />
+      <FeatureGrid />
       <Details />
       <Views />
+      <Trust />
+    </Shell>
+  );
+}
+
+export function HowItWorksPage() {
+  return (
+    <Shell
+      seo={{
+        title: "How Oga Landlord Works | Set Up in an Afternoon",
+        description: "How Oga Landlord works: add your property, record rent as it comes, and let polite reminders and in-app messaging do the talking. Launching 8 March 2027.",
+        path: "/how-it-works",
+        breadcrumb: "How it works",
+      }}
+      eyebrow="How it works"
+      heading={<>From notebook to <em>calm</em> in an afternoon.</>}
+      lede="Add your property, bring your tenants in, and let Oga Landlord keep every balance, receipt and reminder in order."
+    >
+      <HowItWorks />
+      <Views />
+      <Faq />
     </Shell>
   );
 }
@@ -86,7 +108,26 @@ export function PricingPage() {
       heading={<>Free to start. Simple, in <em>naira.</em></>}
       lede="Every new landlord account starts free on the Beta plan. Paid plans come at launch, billed securely through Paystack, and nothing renews by itself."
     >
-      <Pricing />
+      <Pricing hideHead />
+      <section className="sec nt">
+        <div className="wrap">
+          <div className="hd rv">
+            <p className="eyebrow">Compare plans</p>
+            <h2>What each plan <em>includes.</em></h2>
+          </div>
+          <div className="tablewrap2 rv">
+            <table className="compare">
+              <thead><tr><th scope="col">Plan</th>{PLANS.map((p) => <th scope="col" key={p.name}>{p.name}</th>)}</tr></thead>
+              <tbody>
+                <tr><td>Monthly price</td>{PLANS.map((p) => <td key={p.name}>{p.price}{p.period}</td>)}</tr>
+                <tr><td>Yearly price (11 months)</td>{PLANS.map((p) => <td key={p.name}>{p.yearlyPrice}{p.period ? "/year" : ""}</td>)}</tr>
+                <tr><td>Includes</td>{PLANS.map((p) => <td key={p.name}>{p.features.join(" · ")}</td>)}</tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="sub">Every account is free during beta. Paid plans are billed through Paystack when they open, and nothing renews by itself.</p>
+        </div>
+      </section>
       <Faq />
     </Shell>
   );
@@ -114,6 +155,7 @@ export function AboutPage() {
         </div>
       </section>
       <Views />
+      <Trust />
     </Shell>
   );
 }

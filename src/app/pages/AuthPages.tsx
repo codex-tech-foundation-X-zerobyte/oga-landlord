@@ -167,8 +167,11 @@ export function Signup() {
       <form onSubmit={onSubmit}>
         <fieldset>
           <legend>I am a</legend>
-          <label className="radio"><input type="radio" name="role" value="landlord" defaultChecked /> Landlord</label>
-          <label className="radio"><input type="radio" name="role" value="agent" /> Agent or caretaker</label>
+          <div className="rolepick">
+            <label><input type="radio" name="role" value="landlord" defaultChecked /><span><b>Landlord</b><span>I own or manage my own properties and tenants. Free during beta.</span></span></label>
+            <label><input type="radio" name="role" value="agent" /><span><b>Agent or caretaker</b><span>I manage properties for landlords who connect me with a Connect ID.</span></span></label>
+          </div>
+          <p className="muted">Tenants join with an invite code from their landlord, on the <Link to="/join">tenant join page</Link>.</p>
         </fieldset>
         <label>Full name<input name="name" autoComplete="name" maxLength={120} required /></label>
         <label>Email<input name="email" type="email" autoComplete="email" required /></label>

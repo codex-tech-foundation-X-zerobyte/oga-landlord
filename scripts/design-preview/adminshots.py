@@ -372,7 +372,7 @@ def run(pw, width):
 
     pg.goto("http://127.0.0.1:4175/admin", wait_until="networkidle"); pg.wait_for_timeout(800)
     check("Today at a glance" in pg.inner_text("body"), w + "an admin with two-step sign-in lands on Overview")
-    check(pg.locator(".ol-akpi").count() == 9, w + "overview: nine KPI tiles")
+    check(pg.locator(".ol-akpi").count() == 4, w + "overview: four KPI tiles")
     check("62" in pg.locator(".ol-kpi-grid").inner_text() and "Adaeze Court" not in pg.locator(".ol-kpi-grid").inner_text(), w + "overview: landlord count from the platform")
     shot("overview"); no_overflow("overview")
 

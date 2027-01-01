@@ -4,6 +4,7 @@ import { Icon, type IconName } from "../components/Icons";
 import { LogoMark } from "../components/Logo";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { useAuth } from "./AuthProvider";
+import { useUnreadMessages } from "./lib/messages";
 import { Avatar } from "./ui";
 
 export interface NavItem {
@@ -11,6 +12,13 @@ export interface NavItem {
   label: string;
   icon: IconName;
   end?: boolean;
+  /** Show the unread-messages badge on this item. */
+  badge?: "messages";
+}
+
+export interface NavGroup {
+  head?: string;
+  items: readonly NavItem[];
 }
 
 const SIDE_KEY = "oga-side";
@@ -21,36 +29,47 @@ function readCollapsed(): boolean {
 export function Brand({ to = "/app" }: { to?: string }) {
   return (
     <Link className="logo" to={to}>
-      <LogoMark size={40} />
+      <LogoMark size={38} />
       <span className="brandtxt">Oga Landlord</span>
     </Link>
   );
 }
 
-/** items are the main tabs on a phone. manage lists the other pages. On a phone the sidebar slides in from the left. */
-export function Shell({ items, manage = [], children }: { items: readonly NavItem[]; manage?: readonly NavItem[]; children: ReactNode }) {
+/** Fixed sidebar on desktop (content scrolls on its own), bottom navigation
+    plus a More sheet on phones. groups fill the sidebar; tabs are the phone
+    bottom bar, and everything else lives behind More. */
+export function Shell({ groups, tabs, children }: { groups: readonly NavGroup[]; tabs: readonly NavItem[]; children: ReactNode }) {
   const { profile, signOut } = useAuth();
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const unread = useUnreadMessages();
   const name = profile?.full_name || "Your account";
+  const roleLabel = profile?.role === "landlord" ? "Landlord" : profile?.role === "agent" ? "Agent" : "Tenant";
 
-  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => { setOpen(false); setMore(false); }, [pathname]);
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    if (!open && !more) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); setMore(false); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, more]);
 
   const toggle = () => setCollapsed((c) => {
     const next = !c;
     try { localStorage.setItem(SIDE_KEY, next ? "1" : "0"); } catch { /* storage blocked */ }
     return next;
   });
+  const badge = (i: NavItem) =>
+    i.badge === "messages" && unread > 0 ? <span className="navbadge" aria-label={`${unread} unread messages`}>{unread > 99 ? "99+" : unread}</span> : null;
   const link = (i: NavItem) => (
-    <NavLink key={i.to} to={i.to} end={i.end} className="navlink" title={i.label}><Icon name={i.icon} size={20} /><span className="lbl">{i.label}</span></NavLink>
+    <NavLink key={i.to} to={i.to} end={i.end} className="navlink" title={i.label}>
+      <Icon name={i.icon} size={20} /><span className="lbl">{i.label}</span>{badge(i)}
+    </NavLink>
   );
+  const all = groups.flatMap((g) => g.items);
+  const moreItems = all.filter((i) => !tabs.some((t) => t.to === i.to));
 
   return (
     <div className={`ap shell${collapsed ? " collapsed" : ""}${open ? " open" : ""}`}>
@@ -63,16 +82,18 @@ export function Shell({ items, manage = [], children }: { items: readonly NavIte
           </button>
         </div>
         <nav aria-label="Main" className="sidenav">
-          {items.map(link)}
-          {manage.length > 0 && <p className="navhead"><span>Manage</span></p>}
-          {manage.map(link)}
+          {groups.map((g, gi) => (
+            <div key={g.head ?? gi}>
+              {g.head && <p className="navhead"><span>{g.head}</span></p>}
+              {g.items.map(link)}
+            </div>
+          ))}
         </nav>
         <div className="sidefoot">
           <ThemeToggle labelled />
-          <NavLink to="/app/settings" className="navlink" title="Settings"><Icon name="settings" size={20} /><span className="lbl">Settings</span></NavLink>
           <div className="who">
             <Avatar name={name} />
-            <div className="whotxt"><strong>{name}</strong><span>{profile?.role}</span></div>
+            <div className="whotxt"><strong>{name}</strong><span>{roleLabel}</span></div>
             <button className="out" type="button" onClick={() => void signOut()} aria-label="Sign out" title="Sign out"><Icon name="logout" size={18} /></button>
           </div>
         </div>
@@ -90,10 +111,25 @@ export function Shell({ items, manage = [], children }: { items: readonly NavIte
       </header>
       <main className="main">{children}</main>
       <nav className="tabs" aria-label="Main">
-        {items.map((i) => (
-          <NavLink key={i.to} to={i.to} end={i.end} className="tab"><Icon name={i.icon} size={22} /><span>{i.label}</span></NavLink>
+        {tabs.map((i) => (
+          <NavLink key={i.to} to={i.to} end={i.end} className="tab">
+            <Icon name={i.icon} size={22} /><span>{i.label}</span>{badge(i)}
+          </NavLink>
         ))}
+        <button type="button" className="tab" aria-expanded={more} onClick={() => setMore(true)}>
+          <Icon name="grid" size={22} /><span>More</span>
+          {unread > 0 && !tabs.some((t) => t.badge === "messages") && <span className="navbadge">{unread > 99 ? "99+" : unread}</span>}
+        </button>
       </nav>
+      {more && (
+        <>
+          <button type="button" className="morescrim" aria-label="Close more menu" onClick={() => setMore(false)} />
+          <div className="moresheet" role="dialog" aria-label="More pages">
+            <h2>More</h2>
+            <nav aria-label="More">{moreItems.map(link)}</nav>
+          </div>
+        </>
+      )}
     </div>
   );
 }

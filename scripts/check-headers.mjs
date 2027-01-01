@@ -22,7 +22,9 @@ const rule = (source) => {
   return r ? Object.fromEntries(r.headers.map((h) => [h.key.toLowerCase(), h.value])) : null;
 };
 
-check(JSON.stringify(vercel.rewrites) === JSON.stringify([{ source: "/(.*)", destination: "/index.html" }]), "single-page fallback rewrite is still there");
+const fallback = (vercel.rewrites ?? []).find((r) => r.destination === "/index.html");
+check(Boolean(fallback) && fallback.source.includes("api/") && fallback.source.includes("assets/") && fallback.source.includes("sw"),
+  "single-page fallback rewrite is there and leaves api, assets and sw.js alone");
 const all = rule("/(.*)");
 check(all !== null, "vercel.json has a headers rule for every path");
 for (const name of ["x-frame-options", "x-content-type-options", "referrer-policy", "permissions-policy"]) {
@@ -33,6 +35,8 @@ check(all?.["x-content-type-options"] === "nosniff", "browsers may not guess fil
 const assets = rule("/assets/(.*)");
 check(assets?.["cache-control"] === blocks["/assets/*"]?.["cache-control"] && Boolean(assets), "hashed assets cache for a year, matching public/_headers");
 check(!("cache-control" in (all ?? {})), "the long cache is NOT applied to index.html or other pages");
+const sw = rule("/sw.js");
+check((sw?.["cache-control"] ?? "").includes("no-store"), "service worker is never cached, so update prompts see new releases");
 
 console.log(failed ? `\n${failed} FAILED` : "\nALL HEADER CHECKS PASSED");
 process.exit(failed ? 1 : 0);

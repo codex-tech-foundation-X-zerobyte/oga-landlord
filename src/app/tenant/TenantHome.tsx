@@ -5,7 +5,6 @@ import { useAuth } from "../AuthProvider";
 import { CYCLE_LABEL, formatDate, formatNaira, whatsappLink } from "../lib/format";
 import { chargeLabel, daysBetween, greeting, greetingName, receiptNo, todayIso } from "../lib/money";
 import { hasPayDetails, payDetailsText, tenantSummary } from "../lib/tenantPortal";
-import { StatCard } from "../ui";
 import { TenantClaims } from "./TenantClaims";
 import { tenantCanPayOnline } from "../lib/payoutApi";
 import { TenantPayOnline } from "./TenantPayOnline";
@@ -86,24 +85,27 @@ export function TenantHome() {
               </p>
             </div>
             <div className="side2">
-              <div className={`chip${sum.overdueCount > 0 ? " hot" : ""}`}>
-                <span className="sic"><Icon name="alert" size={20} /></span>
-                <span><b>{formatNaira(sum.overdueKobo)}</b><small>Awaiting payment · {sum.overdueCount} charge{sum.overdueCount === 1 ? "" : "s"}</small></span>
-              </div>
               <div className="chip">
                 <span className="sic"><Icon name="clock" size={20} /></span>
                 <span>
-                  <b>{sum.next ? formatNaira(sum.next.remainingKobo) : "None"}</b>
-                  <small>{sum.next ? `${sum.next.label} · ${nextIn === 0 ? "due today" : `due in ${nextIn} day${nextIn === 1 ? "" : "s"}`}` : "Nothing coming up"}</small>
+                  <b>{sum.next ? formatDate(sum.next.dueDate) : "Nothing due"}</b>
+                  <small>{sum.next ? `${sum.next.label} · ${nextIn === 0 ? "due today" : nextIn < 0 ? "awaiting payment" : `due in ${nextIn} day${nextIn === 1 ? "" : "s"}`}` : "You are all paid up"}</small>
                 </span>
               </div>
+              <Link className="chip" to="/app/tenancy">
+                <span className="sic"><Icon name="door" size={20} /></span>
+                <span><b>{d.unitLabel[active.unit_id] ?? "Your unit"}</b><small>{prop ? prop.name : "My tenancy"} · ends {formatDate(active.end_date)}</small></span>
+              </Link>
             </div>
           </div>
 
-          <div className="sgrid three">
-            <StatCard icon="door" tint="green" label="Your home" value={d.unitLabel[active.unit_id] ?? "Your unit"} sub={prop ? `${prop.name}${prop.address ? `, ${prop.address}` : ""}` : undefined} />
-            <StatCard icon="wallet" tint="gold" label="Rent" value={formatNaira(active.rent_kobo)} sub={`a year · ${CYCLE_LABEL[active.rent_cycle]}`} />
-            <StatCard icon="clock" tint="blue" label="Tenancy" value={active.status === "active" ? "Active" : "Ended"} sub={`${formatDate(active.start_date)} to ${formatDate(active.end_date)}`} />
+          <div className="card">
+            <dl className="factlist">
+              <div><dt>Your home</dt><dd>{d.unitLabel[active.unit_id] ?? "Your unit"}{prop ? `, ${prop.name}` : ""}</dd></div>
+              <div><dt>Rent</dt><dd>{formatNaira(active.rent_kobo)} · {CYCLE_LABEL[active.rent_cycle]}</dd></div>
+              <div><dt>Tenancy</dt><dd>{active.status === "active" ? "Active" : "Ended"} · {formatDate(active.start_date)} to {formatDate(active.end_date)}</dd></div>
+            </dl>
+            <div className="row"><Link className="bt" to="/app/tenancy">My tenancy</Link><Link className="bt" to="/app/messages"><Icon name="chat" size={18} />Message landlord</Link></div>
           </div>
 
           <TenantPictures propertyId={active.property_id} unitId={active.unit_id} unitLabel={d.unitLabel[active.unit_id] ?? "Your unit"} propertyName={prop?.name ?? "Your building"} />

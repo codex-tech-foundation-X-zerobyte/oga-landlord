@@ -25,6 +25,7 @@ export type AdminSectionId =
   | "maintenance"
   | "activity"
   | "feedback"
+  | "ads"
   | "admins"
   | "waitlist"
   | "profile"
@@ -68,6 +69,7 @@ const admins = lazy(() => import("./AdminAccounts"));
 const profile = lazy(() => import("./AdminProfile"));
 const settings = lazy(() => import("./AdminSettings"));
 const feedback = lazy(() => import("./AdminFeedback"));
+const ads = lazy(() => import("./AdminAds"));
 
 export const ADMIN_SECTIONS: AdminSectionDef[] = [
   { id: "overview", label: "Overview", slug: "overview", group: "Control room", icon: "grid", title: "Today at a glance", subtitle: "Live counts from the platform.", component: overview },
@@ -83,6 +85,7 @@ export const ADMIN_SECTIONS: AdminSectionDef[] = [
   { id: "maintenance", label: "Maintenance", slug: "maintenance", group: "Governance", icon: "alert", title: "Maintenance", subtitle: "Repair requests from tenants.", component: maintenance },
   { id: "activity", label: "Activity", slug: "activity", group: "Governance", icon: "receipt", title: "Activity", subtitle: "Every important admin action, in order.", component: activity },
   { id: "feedback", label: "Feedback", slug: "feedback", group: "Governance", icon: "chat", title: "Feedback", subtitle: "Ideas, bugs and requests from landlords.", component: feedback },
+  { id: "ads", label: "Ads", slug: "ads", group: "Governance", icon: "megaphone", title: "Ads", subtitle: "Advertisements on the Ads page: approve submissions and post house ads.", component: ads },
   { id: "admins", label: "Admins", slug: "admins", group: "Governance", icon: "key", title: "Admin accounts", subtitle: "Who can run the platform.", component: admins },
   { id: "waitlist", label: "Waitlist", slug: "waitlist", group: "Governance", icon: "mail", title: "Waitlist", subtitle: "People waiting to join Oga Landlord.", component: waitlist },
   { id: "profile", label: "Profile", slug: "profile", group: "Account", icon: "user", title: "My profile", subtitle: "Your admin identity.", component: profile },

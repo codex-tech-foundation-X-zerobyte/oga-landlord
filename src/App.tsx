@@ -4,10 +4,11 @@ import { Icon } from "./components/Icons";
 import { PageTransitions } from "./components/PageTransitions";
 import { Legal } from "./legal/Legal";
 import { Stage } from "./components/Stage";
-import { Details, Faq, Footer, HowItWorks, Marquee, Pricing, Privacy, Views } from "./components/Sections";
+import { Details, Faq, FeatureGrid, Footer, HowItWorks, Marquee, Pricing, Privacy, Trust, Views } from "./components/Sections";
 import { useReveal } from "./hooks/useReveal";
+import { UpdatePrompt } from "./components/UpdatePrompt";
 import { LAUNCH_DATE, Seo } from "./seo";
-import { AboutPage, FeaturesPage, PricingPage, SiteHeader, SupportPage } from "./components/PublicPages";
+import { AboutPage, FeaturesPage, HowItWorksPage, PricingPage, SiteHeader, SupportPage } from "./components/PublicPages";
 
 function Landing() {
   useReveal();
@@ -30,7 +31,7 @@ function Landing() {
                 organised. Your tenants stay respected.
               </p>
               <div className="cta">
-                <Link className="bt gold" to="/signup">Create your free account <Icon name="arrow" size={18} /></Link>
+                <Link className="bt dark" to="/signup">Create your free account <Icon name="arrow" size={18} /></Link>
                 <Link className="bt ghost" to="/login">Log in</Link>
               </div>
               <ul className="proofs">
@@ -45,8 +46,10 @@ function Landing() {
         </section>
         <Marquee />
         <HowItWorks />
+        <FeatureGrid />
         <Details />
         <Views />
+        <Trust />
         <Pricing />
         <Faq />
         <section className="join" id="join">
@@ -56,7 +59,7 @@ function Landing() {
               <p>Create a free account, add your first property and have your tenants and balances in one place today.</p>
             </div>
             <div className="ctas">
-              <Link className="bt gold" to="/signup">Create your free account <Icon name="arrow" size={18} /></Link>
+              <Link className="bt dark" to="/signup">Create your free account <Icon name="arrow" size={18} /></Link>
               <Link className="bt ghost" to="/login">I already have an account</Link>
             </div>
           </div>
@@ -76,10 +79,12 @@ export function App() {
   return (
     <BrowserRouter>
       <PageTransitions />
+      <UpdatePrompt />
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/features" element={<FeaturesPage />} />
+          <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/support" element={<SupportPage />} />

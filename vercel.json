@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|favicon-32\\.png|favicon-48\\.png|apple-touch-icon\\.png|icon-192\\.png|icon-512\\.png|og-image\\.png|site\\.webmanifest).*)",
+      "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|favicon\\.svg|favicon-32\\.png|favicon-48\\.png|favicon-32-v2\\.png|favicon-48-v2\\.png|apple-touch-icon\\.png|apple-touch-icon-v2\\.png|icon-192\\.png|icon-512\\.png|icon-192-v2\\.png|icon-512-v2\\.png|icon-maskable-512-v2\\.png|og-image\\.png|site\\.webmanifest|sw\\.js).*)",
       "destination": "/index.html"
     }
   ],
@@ -26,6 +26,14 @@
           "value": "camera=(), microphone=(), geolocation=(), payment=()"
         }
       ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+    },
+    {
+      "source": "/site.webmanifest",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {
       "source": "/assets/(.*)",

@@ -1,14 +1,54 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FAQ, LINKS, MARQUEE, PLANS, STATES, STEPS, VIEWS } from "../content";
+import { FAQ, FEATURES, LINKS, MARQUEE, PLANS, STATES, STEPS, VIEWS } from "../content";
 import { Icon } from "./Icons";
 import { LogoCrest } from "./Logo";
 
 export function Marquee() {
-  const items = [...MARQUEE, ...MARQUEE];
   return (
     <div className="strip" aria-hidden="true">
-      <div>{items.map((t, i) => <span key={i}>{t}</span>)}</div>
+      <div>{MARQUEE.map((t) => <span key={t}>{t}</span>)}</div>
     </div>
+  );
+}
+
+export function FeatureGrid() {
+  return (
+    <section className="sec nt" id="features">
+      <div className="wrap">
+        <div className="hd rv">
+          <p className="eyebrow">Features</p>
+          <h2>Everything a landlord <em>actually needs.</em></h2>
+          <p className="sub">Built around how rent really works in Nigeria: annual rent, part payments, caution fees, agents and caretakers.</p>
+        </div>
+        <div className="featgrid">
+          {FEATURES.map((f) => (
+            <article className="feat rv" key={f.title}>
+              <span className="ic"><Icon name={f.icon} size={24} /></span>
+              <h3>{f.title}</h3><p>{f.body}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function Trust() {
+  return (
+    <section className="sec nt" id="trust">
+      <div className="wrap">
+        <div className="hd rv">
+          <p className="eyebrow">Trust and privacy</p>
+          <h2>Your records stay <em>yours.</em></h2>
+        </div>
+        <div className="trust rv">
+          <div><h3>Private by design</h3><p>Each landlord only ever sees their own properties, tenants and payments. The database itself enforces this, not just the app.</p></div>
+          <div><h3>Rent goes to you</h3><p>Where online rent is switched on, payment settles to the landlord’s own bank account through Paystack. Oga Landlord never holds your rent.</p></div>
+          <div><h3>No surprises</h3><p>Free during beta. Paid plans are priced in naira, a year costs 11 months, and nothing renews by itself.</p></div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -50,7 +90,7 @@ export function Details() {
               <div><span>Property</span>Flat 2, Ogui Road, Enugu</div>
               <div><span>Amount</span>₦600,000</div>
               <div><span>Balance</span>₦0</div>
-              <div><span>Date</span>12 Nov 2026</div>
+              <div><span>Date</span>12 Jan 2027</div>
               <div className="stamp">PAID</div>
             </div>
             <h3>Receipts in one tap</h3>
@@ -62,19 +102,18 @@ export function Details() {
               <div className="bubble me">Good morning sir, payment will be made on Friday. Thank you.</div>
             </div>
             <h3>Polite by default</h3>
-            <p>Reminders sound respectful, and you can edit the wording any time.</p>
+            <p>Reminders sound respectful, and you can message tenants and agents right inside the app.</p>
           </article>
           <article className="doc rv">
             <div className="paper agree" role="img" aria-label="Sample tenancy agreement with a state selector">
               <div className="t">Tenancy Agreement</div>
               <div className="chips">
                 {STATES.map((s, i) => <span key={s} className={i === 0 ? "on" : ""}>{s}</span>)}
-                <span>+31 more</span>
               </div>
               <div className="lines"><i /><i /><i /><i /><i /><i /></div>
             </div>
-            <h3>Agreements for your state <span className="soon">Coming soon</span></h3>
-            <p>Choose your state, edit the terms and download.</p>
+            <h3>Agreements, kept with the lease</h3>
+            <p>Save each tenancy agreement beside the lease it belongs to. State templates are being prepared with legal review.</p>
           </article>
         </div>
       </div>
@@ -104,14 +143,17 @@ export function Views() {
   );
 }
 
-export function Pricing() {
+export function Pricing({ hideHead = false }: { hideHead?: boolean }) {
+  const [yearly, setYearly] = useState(false);
   return (
     <section className="sec nt" id="pricing">
       <div className="wrap">
-        <div className="hd rv">
-          <p className="eyebrow">Pricing</p>
-          <h2>Free to start. Simple, in <em>naira.</em></h2>
-        </div>
+        {!hideHead && (
+          <div className="hd rv">
+            <p className="eyebrow">Pricing</p>
+            <h2>Free to start. Simple, in <em>naira.</em></h2>
+          </div>
+        )}
         <div className="beta rv">
           <span className="ic"><Icon name="sparkle" size={22} /></span>
           <div>
@@ -120,15 +162,19 @@ export function Pricing() {
           </div>
           <Link className="bt dark" to="/signup">Start free</Link>
         </div>
-        <p className="sub plansub rv">Planned paid plans, prices still being finalised. A year costs 11 months:</p>
+        <div className="billtoggle rv" role="group" aria-label="Billing period">
+          <button type="button" className={yearly ? "" : "on"} aria-pressed={!yearly} onClick={() => setYearly(false)}>Monthly</button>
+          <button type="button" className={yearly ? "on" : ""} aria-pressed={yearly} onClick={() => setYearly(true)}>Yearly · 11 months</button>
+        </div>
         <div className="plans rv">
           {PLANS.map((p) => (
             <div className={`plan${p.featured ? " f" : ""}`} key={p.name}>
               {p.featured && <span className="flag">Most popular</span>}
               <h3>{p.name}</h3>
-              <div className="n">{p.price}<small>{p.period ? ` ${p.period}` : ""}</small></div>
+              <div className="n">{yearly ? p.yearlyPrice : p.price}<small>{p.period ? (yearly ? " /year" : ` ${p.period}`) : ""}</small></div>
               <div className="k">{p.note}</div>
               <ul>{p.features.map((f) => <li key={f}><Icon name="check" size={16} />{f}</li>)}</ul>
+              <Link className={`bt${p.featured ? " gold" : ""}`} to="/signup">{p.name === "Business" ? "Talk to us" : "Start free in beta"}</Link>
             </div>
           ))}
         </div>
@@ -187,7 +233,7 @@ export function Footer() {
     <footer className="foot">
       <div className="wrap fgrid">
         <div><LogoCrest size={132} className="footcrest" /><p>Calm, respectful rent management for Nigerian landlords. Made in Enugu.</p></div>
-        <div><b>Product</b><Link to="/features">Features</Link><Link to="/pricing">Pricing</Link><Link to="/about">About</Link><Link to="/support">Support</Link></div>
+        <div><b>Product</b><Link to="/features">Features</Link><Link to="/how-it-works">How it works</Link><Link to="/pricing">Pricing</Link><Link to="/about">About</Link><Link to="/support">Support</Link></div>
         <div><b>Account</b><Link to="/signup">Create account</Link><Link to="/login">Log in</Link><Link to="/support">FAQ &amp; support</Link><Link to="/privacy">Privacy policy</Link></div>
         <div>
           <b>Follow Sephry Tech</b>
@@ -196,7 +242,7 @@ export function Footer() {
           <a href={LINKS.whatsappChannel} target="_blank" rel="noopener noreferrer">WhatsApp channel</a>
         </div>
       </div>
-      <div className="wrap cp"><span>© 2026 Oga Landlord</span><span className="legalnav"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/cookies">Cookies</Link><Link to="/copyright">Copyright</Link></span><span>Made in Enugu, Nigeria</span></div>
+      <div className="wrap cp"><span>© 2027 Oga Landlord</span><span className="legalnav"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/cookies">Cookies</Link><Link to="/copyright">Copyright</Link></span><span>Made in Enugu, Nigeria</span></div>
     </footer>
   );
 }

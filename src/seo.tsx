@@ -6,6 +6,7 @@ export const LAUNCH_DATE = "8 March 2027";
 
 export const NAV = [
   { name: "Features", path: "/features" },
+  { name: "How it works", path: "/how-it-works" },
   { name: "Pricing", path: "/pricing" },
   { name: "About", path: "/about" },
   { name: "Support", path: "/support" },
